@@ -1,7 +1,8 @@
 {
-  "name": "todo",
+  "name": "cayzify",
   "private": true,
   "version": "0.0.0",
+  "description": "Cayzify（HNU Toolkit 海大工具箱）— 本地优先的待办、提醒与专注工具",
   "type": "module",
   "author": "Cayzify",
   "scripts": {

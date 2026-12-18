@@ -1,25 +1,10 @@
-# ⚡ TickTick Pro (React 19 + TypeScript + Tailwind CSS v4 + Supabase)
+# Cayzify · HNU Toolkit 海大工具箱
 
-> **支持 Cayzify（HNU Toolkit 海大工具箱）的独立开发**  
+**一个本地优先的待办、提醒与专注工具。** Cayzify 把任务、日历、番茄钟、习惯打卡和专注统计放在同一个安静、清晰的工作区。任务正文使用 Markdown，日期、提醒、子任务、标签、附件等可按需插入。
+
 > 如果这个小工具对你有帮助，欢迎在 [爱发电](https://ifdian.net/a/changephon) 支持我继续打磨它。
 
-<p align="center">
-  <a href="https://vijayamukesh13j.github.io/ticktick-pro/">
-    <img src="https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-blue?style=for-the-badge&logo=github&logoColor=white" alt="Live Demo" />
-  </a>
-  <img src="https://img.shields.io/badge/React-19.3-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
-  <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Tailwind%20CSS-v4.3-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS v4" />
-  <img src="https://img.shields.io/badge/Supabase-Local--First%20%7C%20Cloud-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase" />
-  <img src="https://img.shields.io/badge/Playwright-18%2F18%20Passing-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright" />
-  <img src="https://img.shields.io/badge/Vitest-14%2F14%20Passing-FCC72B?style=for-the-badge&logo=vitest&logoColor=black" alt="Vitest" />
-</p>
-
-An enterprise-grade, pixel-polished, and fully responsive clone of **[TickTick](https://ticktick.com/)** and **TickTick Premium**, built with modern web technologies (**React 19**, **TypeScript**, **Tailwind CSS v4**, and **Vite 8**).
-
-Features a **local-first reactive state engine** that works 100% offline out-of-the-box, with seamless real-time **Supabase Cloud synchronization** (PostgreSQL + Row-Level Security), procedural **Web Audio API white noise generators**, wall-clock persistent **background Pomodoro & Stopwatch timers**, and a mobile experience crafted under strict **`taste-skill` v2** anti-slop guidelines.
-
-🚀 **Live Production App**: **[https://vijayamukesh13j.github.io/ticktick-pro/](https://vijayamukesh13j.github.io/ticktick-pro/)**
+本项目从 [vijayamukesh13j/ticktick-pro](https://github.com/vijayamukesh13j/ticktick-pro) fork 后进行简体中文本地化、交互重做与桌面端适配，感谢原作者。上游 README 提到 MIT 但仓库中暂无 LICENSE 文件；许可状态正在向原作者确认，见 [issue #2](https://github.com/vijayamukesh13j/ticktick-pro/issues/2)。
 
 ---
 
@@ -125,7 +110,7 @@ Features a **local-first reactive state engine** that works 100% offline out-of-
 - **Reusable Template Library**: Save task checklists as templates or load pre-built workflows (Daily Standup, Weekly Review, Feature Launch Checklist) in one tap.
 
 ### 8. Productivity Statistics & Achievement Score
-- **TickTick Achievement Algorithm**: Real-time productivity score factoring in task completions, on-time delivery rates, and habit streaks.
+- **Cayzify Achievement Algorithm**: Real-time productivity score factoring in task completions, on-time delivery rates, and habit streaks.
 - **Visual Analytics**: 7-day focus hour distribution, habit consistency bars, and task allocations grouped by project list.
 
 ---
@@ -134,7 +119,7 @@ Features a **local-first reactive state engine** that works 100% offline out-of-
 
 The mobile interface is designed following **`taste-skill` v2** principles (`references/app-screens.md`):
 
-| Principle | Implementation in TickTick Pro |
+| Principle | Implementation in Cayzify |
 |---|---|
 | **Flat Surfaces & Data over Chrome** | Pure white and neutral zinc card surfaces with 1px borders; zero heavy artificial shadows. Color is reserved for priorities, statuses, and tags. |
 | **No Nested Scroll Traps** | Mobile quadrant cards expand naturally with `h-auto`. The page scrolls as one continuous, unified container. |
@@ -182,7 +167,7 @@ The mobile interface is designed following **`taste-skill` v2** principles (`ref
 
 ## 🗄️ Database & Multi-Tenant Setup (Supabase)
 
-TickTick Pro works completely offline by default. To enable cloud synchronization:
+Cayzify works completely offline by default. To enable cloud synchronization:
 
 ### 1. Create a Supabase Project
 1. Sign up or log in at [supabase.com](https://supabase.com) and create a new project.
@@ -225,7 +210,7 @@ You can connect in either of two ways:
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/vijayamukesh13j/ticktick-pro.git
+git clone https://github.com/Change-phon/ticktick-pro.git
 cd ticktick-pro
 
 # 2. Install dependencies
@@ -251,7 +236,7 @@ npm run preview
 
 ## 🧪 Testing & Quality Assurance
 
-TickTick Pro includes automated unit and end-to-end testing suites:
+Cayzify includes automated unit and end-to-end testing suites:
 
 ```bash
 # Run Vitest unit tests (NLP, background timers, sound engine, Supabase)
@@ -290,10 +275,10 @@ npx playwright test --ui
 
 ## 📄 License
 
-This project is licensed under the [MIT License](LICENSE).
+The upstream README states the MIT License, but no `LICENSE` file is present in the repository. License clarification is tracked in [upstream issue #2](https://github.com/vijayamukesh13j/ticktick-pro/issues/2). Please do not assume additional reuse rights until this is clarified.
 
 ---
 
 <p align="center">
-  Crafted with care to bring the power and elegance of <b>TickTick Premium</b> to the open web.
+  Cayzify · HNU Toolkit 海大工具箱
 </p>
