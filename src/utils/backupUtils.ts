@@ -1,8 +1,9 @@
 import type { Task, TaskList } from '../types';
 import type { MergeableWorkspaceSnapshot } from './syncMerge';
+import { TASK_STATUS_LABELS } from './labels';
 
 export interface WorkspaceBackupPayload {
-  app: 'TickTick Pro';
+  app: 'Cayzify';
   version: number;
   exportedAt: string;
   data: MergeableWorkspaceSnapshot;
@@ -10,7 +11,7 @@ export interface WorkspaceBackupPayload {
 
 export function serializeWorkspaceBackup(snapshot: MergeableWorkspaceSnapshot): string {
   const payload: WorkspaceBackupPayload = {
-    app: 'TickTick Pro',
+    app: 'Cayzify',
     version: 2,
     exportedAt: new Date().toISOString(),
     data: snapshot,
@@ -23,11 +24,11 @@ export function parseWorkspaceBackup(rawJson: string): MergeableWorkspaceSnapsho
   try {
     parsed = JSON.parse(rawJson);
   } catch {
-    throw new Error('Invalid JSON file. Please select a valid TickTick Pro backup.');
+    throw new Error('JSON 文件无效，请选择有效的 Cayzify 备份文件。');
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    throw new Error('Backup file is empty or malformed.');
+    throw new Error('备份文件为空或格式不正确。');
   }
 
   const record = parsed as Record<string, unknown>;
@@ -41,7 +42,7 @@ export function parseWorkspaceBackup(rawJson: string): MergeableWorkspaceSnapsho
     !Array.isArray(dataObj.habits) &&
     !Array.isArray(dataObj.lists)
   ) {
-    throw new Error('Backup does not contain recognizable tasks, lists, or habits data.');
+    throw new Error('备份文件中没有可识别的任务、清单或习惯数据。');
   }
 
   return dataObj;
@@ -56,26 +57,26 @@ function escapeCsvCell(value: string | number | undefined | null): string {
 }
 
 function priorityLabel(p: Task['priority']): string {
-  if (p === 5) return 'High';
-  if (p === 3) return 'Medium';
-  if (p === 1) return 'Low';
-  return 'None';
+  if (p === 5) return '高';
+  if (p === 3) return '中';
+  if (p === 1) return '低';
+  return '无';
 }
 
 export function tasksToCsv(tasks: Task[], lists: TaskList[]): string {
   const listNameById = new Map(lists.map((l) => [l.id, l.name]));
   const headers = [
-    'ID',
-    'Title',
-    'List',
-    'Status',
-    'Priority',
-    'Due Date',
-    'Start Time',
-    'Tags',
-    'Notes',
-    'Completed At',
-    'Created At',
+    '编号',
+    '标题',
+    '清单',
+    '状态',
+    '优先级',
+    '截止日期',
+    '开始时间',
+    '标签',
+    '备注',
+    '完成时间',
+    '创建时间',
   ];
 
   const rows = tasks
@@ -83,8 +84,8 @@ export function tasksToCsv(tasks: Task[], lists: TaskList[]): string {
     .map((t) => [
       t.id,
       t.title,
-      t.listId === 'inbox' ? 'Inbox' : listNameById.get(t.listId) || t.listId,
-      t.status,
+      t.listId === 'inbox' ? '收集箱' : listNameById.get(t.listId) || t.listId,
+      TASK_STATUS_LABELS[t.status] ?? t.status,
       priorityLabel(t.priority),
       t.dueDate || '',
       t.startTime || '',

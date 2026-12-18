@@ -1,5 +1,5 @@
 /**
- * TickTick Pro Background Timer & Stopwatch Engine
+ * Cayzify Background Timer & Stopwatch Engine
  *
  * Solves browser timer suspension when the screen is locked, phone display is turned off,
  * or the application is running in the background.
@@ -179,8 +179,8 @@ class BackgroundTimerEngine {
         navigator.serviceWorker.controller.postMessage({
           type: 'SCHEDULE_POMO_ALERT',
           targetTimestamp,
-          title: '🎉 Focus Session Finished!',
-          body: `You completed your ${phase === 'work' ? 'focus' : 'break'} block on "${taskTitle}".`,
+          title: '🎉 专注结束！',
+          body: `你已在“${taskTitle}”上完成${phase === 'work' ? '专注' : '休息'}时段。`,
         });
       }
     } catch {}
@@ -206,7 +206,7 @@ class BackgroundTimerEngine {
   public startPomodoro(
     secondsRemaining: number,
     phase: 'work' | 'short_break' | 'long_break',
-    taskTitle = 'Deep Focus'
+    taskTitle = '深度专注'
   ) {
     this.pendingCompletionSessionId = null;
     this.isHandlingComplete = false;
@@ -236,7 +236,7 @@ class BackgroundTimerEngine {
   /**
    * Starts or resumes the Stopwatch count-up timer.
    */
-  public startStopwatch(currentElapsedSeconds: number, taskTitle = 'Focus Session') {
+  public startStopwatch(currentElapsedSeconds: number, taskTitle = '专注时段') {
     const now = Date.now();
     const baseTimestamp = now - currentElapsedSeconds * 1000;
 
@@ -361,8 +361,8 @@ class BackgroundTimerEngine {
     this.pauseTimer('pomo');
     soundEngine.playPomodoroCompleteAlarm();
 
-    sendDeviceNotification('🎉 Focus Session Finished!', {
-      body: 'Great work! You reached your target. Time for a well-deserved break.',
+    sendDeviceNotification('🎉 专注结束！', {
+      body: '做得很好！已达到目标，休息一下吧。',
       playSound: false,
     });
 

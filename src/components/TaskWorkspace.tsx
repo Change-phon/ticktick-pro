@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   addDays,
   differenceInCalendarDays,
@@ -20,8 +21,9 @@ import {
   FileText,
   Flag,
   GanttChart,
-  Hourglass,
+  Hash,
   List as ListIcon,
+  MessageSquare,
   Mic,
   Palette,
   PanelLeft,
@@ -38,6 +40,7 @@ import { useApp } from '../context/AppContext';
 import { Priority, Task, TaskList, ViewMode } from '../types';
 import { parseNaturalLanguageTask } from '../utils/nlpParser';
 import { isTaskDueOnDate, isTaskDueInDateRange, isCompletedWithinDays } from '../utils/recurringTasks';
+import { RECURRENCE_LABELS } from '../utils/labels';
 
 const PRIORITY_BORDER: Record<Priority, string> = {
   5: 'border-rose-500 text-rose-500 hover:bg-rose-50',
@@ -47,10 +50,10 @@ const PRIORITY_BORDER: Record<Priority, string> = {
 };
 
 const PRIORITY_BADGE: Record<Priority, { label: string; color: string }> = {
-  5: { label: 'High', color: 'text-rose-700 bg-rose-50 border-rose-200/80' },
-  3: { label: 'Med', color: 'text-amber-700 bg-amber-50 border-amber-200/80' },
-  1: { label: 'Low', color: 'text-blue-700 bg-blue-50 border-blue-200/80' },
-  0: { label: 'None', color: 'text-zinc-500 bg-zinc-100 border-zinc-200/80' },
+  5: { label: '高', color: 'text-rose-700 bg-rose-50 border-rose-200/80' },
+  3: { label: '中', color: 'text-amber-700 bg-amber-50 border-amber-200/80' },
+  1: { label: '低', color: 'text-blue-700 bg-blue-50 border-blue-200/80' },
+  0: { label: '无', color: 'text-zinc-500 bg-zinc-100 border-zinc-200/80' },
 };
 
 export const TaskWorkspace: React.FC = () => {
@@ -61,13 +64,13 @@ export const TaskWorkspace: React.FC = () => {
     sections,
     tags,
     customFilters,
-    countdowns,
     selectedTaskId,
     setSelectedTaskId,
     addTask,
     updateTask,
     toggleTaskStatus,
     deleteTask,
+    duplicateTask,
     restoreTask,
     emptyTrash,
     addList,
@@ -77,7 +80,6 @@ export const TaskWorkspace: React.FC = () => {
     setIsSidebarCollapsed,
     templates,
     applyTemplate,
-    setActiveModule,
   } = useApp();
 
   const [quickInput, setQuickInput] = useState('');
@@ -87,6 +89,11 @@ export const TaskWorkspace: React.FC = () => {
   const [autocompleteDismissed, setAutocompleteDismissed] = useState(false);
   const [autocompleteNavigated, setAutocompleteNavigated] = useState(false);
   const [rowListMenuTaskId, setRowListMenuTaskId] = useState<string | null>(null);
+  const [taskContextMenu, setTaskContextMenu] = useState<{
+    taskId: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const [fallbackViewMode, setFallbackViewMode] = useState<ViewMode>('list');
   const [sortBy, setSortBy] = useState<'priority' | 'dueDate' | 'title' | 'custom'>('priority');
   const [isListeningVoice, setIsListeningVoice] = useState(false);
@@ -96,7 +103,6 @@ export const TaskWorkspace: React.FC = () => {
   const [copiedSummary, setCopiedSummary] = useState(false);
 
   // Collapsible section toggles
-  const [isCountdownCollapsed, setIsCountdownCollapsed] = useState(false);
   const [isOverdueCollapsed, setIsOverdueCollapsed] = useState(false);
   const [isActiveSectionCollapsed, setIsActiveSectionCollapsed] = useState(false);
   const [isCompletedCollapsed, setIsCompletedCollapsed] = useState(true);
@@ -115,10 +121,56 @@ export const TaskWorkspace: React.FC = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  useEffect(() => {
+    if (!taskContextMenu) return;
+    const close = () => setTaskContextMenu(null);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('resize', close);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('resize', close);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [taskContextMenu]);
+
+  useEffect(() => {
+    const handleOpenContextMenu = (event: Event) => {
+      const detail = (event as CustomEvent<{ taskId: string; x: number; y: number }>).detail;
+      if (!detail?.taskId) return;
+      setTaskContextMenu(detail);
+    };
+    window.addEventListener('cayzify:open-task-context-menu', handleOpenContextMenu);
+    return () => window.removeEventListener('cayzify:open-task-context-menu', handleOpenContextMenu);
+  }, []);
+
   const today = startOfToday();
   const todayStr = format(today, 'yyyy-MM-dd');
   const tomorrowStr = format(addDays(today, 1), 'yyyy-MM-dd');
   const next7Str = format(addDays(today, 7), 'yyyy-MM-dd');
+  const contextTask = taskContextMenu
+    ? tasks.find((task) => task.id === taskContextMenu.taskId)
+    : null;
+
+  const openDetailSection = (
+    taskId: string,
+    block: 'description' | 'schedule' | 'reminders' | 'subtasks' | 'tags' | 'list' | 'attachments' | 'comments'
+  ) => {
+    setSelectedTaskId(taskId);
+    setTaskContextMenu(null);
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('cayzify:detail-show-block', { detail: block }));
+    }, 140);
+  };
+
+  const openDetailNoteEditor = (taskId: string) => {
+    setSelectedTaskId(taskId);
+    setTaskContextMenu(null);
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('cayzify:edit-task-note'));
+    }, 140);
+  };
 
   const activeList: TaskList | undefined =
     sidebarSelection.kind === 'list'
@@ -422,7 +474,7 @@ export const TaskWorkspace: React.FC = () => {
       (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      setQuickInput((prev) => `${prev} Review product roadmap tomorrow at 3pm #deep-work !high`.trim());
+      setQuickInput((prev) => `${prev} 复盘产品路线图 #deep-work !high`.trim());
       return;
     }
 
@@ -430,7 +482,7 @@ export const TaskWorkspace: React.FC = () => {
       setIsListeningVoice(true);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const recognition = new (SpeechRec as any)();
-      recognition.lang = 'en-US';
+      recognition.lang = 'zh-CN';
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       recognition.onresult = (event: any) => {
         const transcript = event.results?.[0]?.[0]?.transcript || '';
@@ -449,26 +501,26 @@ export const TaskWorkspace: React.FC = () => {
   const headerTitle = useMemo(() => {
     if (sidebarSelection.kind === 'smart') {
       const titles: Record<string, string> = {
-        all: 'All Tasks',
-        today: 'Today',
-        overdue: 'Overdue',
-        tomorrow: 'Tomorrow',
-        next7days: 'Next 7 Days',
-        inbox: 'Inbox',
-        assigned: 'Assigned to Me',
-        completed: 'Completed',
-        wont_do: "Won't Do",
-        trash: 'Trash',
-        summary: 'Smart Weekly Summary',
+        all: '所有任务',
+        today: '今天',
+        overdue: '已逾期',
+        tomorrow: '明天',
+        next7days: '未来 7 天',
+        inbox: '收集箱',
+        assigned: '指派给我',
+        completed: '已完成',
+        wont_do: '不做',
+        trash: '回收站',
+        summary: '智能周总结',
       };
-      return titles[sidebarSelection.id] || 'Tasks';
+      return titles[sidebarSelection.id] || '任务';
     }
-    if (sidebarSelection.kind === 'list') return activeList?.name || 'List';
+    if (sidebarSelection.kind === 'list') return activeList?.name || '清单';
     if (sidebarSelection.kind === 'tag') return `#${sidebarSelection.id}`;
     if (sidebarSelection.kind === 'filter') {
-      return customFilters.find((f) => f.id === sidebarSelection.id)?.name || 'Filter';
+      return customFilters.find((f) => f.id === sidebarSelection.id)?.name || '筛选';
     }
-    return 'Tasks';
+    return '任务';
   }, [sidebarSelection, activeList, customFilters]);
 
   // Background style class for Premium List Backgrounds (disciplined low-noise textures)
@@ -494,12 +546,12 @@ export const TaskWorkspace: React.FC = () => {
   if (sidebarSelection.kind === 'smart' && sidebarSelection.id === 'summary') {
     const completedTasks = tasks.filter((t) => t.status === 'completed');
     const pendingTasks = tasks.filter((t) => t.status === 'todo' || t.status === 'in_progress');
-    const markdownReport = `# Weekly Productivity Summary (${todayStr})\n\n## Completed (${completedTasks.length})\n${completedTasks
+    const markdownReport = `# 每周效率总结（${todayStr}）\n\n## 已完成（${completedTasks.length}）\n${completedTasks
       .map((t) => `- [x] **${t.title}** ${t.tags.map((tg) => `#${tg}`).join(' ')}`)
-      .join('\n')}\n\n## In Progress & Upcoming (${pendingTasks.length})\n${pendingTasks
+      .join('\n')}\n\n## 进行中与即将开始（${pendingTasks.length}）\n${pendingTasks
       .map(
         (t) =>
-          `- [ ] **${t.title}** (${t.dueDate || 'No date'}${t.durationMinutes ? `, ${t.durationMinutes}m` : ''})`
+          `- [ ] **${t.title}**（${t.dueDate || '无日期'}${t.durationMinutes ? `，${t.durationMinutes} 分钟` : ''}）`
       )
       .join('\n')}`;
 
@@ -510,10 +562,10 @@ export const TaskWorkspace: React.FC = () => {
             <div>
               <h1 className="text-base font-semibold text-zinc-900 flex items-center gap-2 tracking-tight">
                 <FileText className="w-4 h-4 text-zinc-700" strokeWidth={1.75} />
-                Smart Summary & Standup Export
+                智能总结与站会导出
               </h1>
               <p className="text-xs text-zinc-500 mt-0.5">
-                Auto-generated Markdown review of your completed tasks, active sprint items, and focus metrics.
+                自动生成 Markdown 回顾，汇总已完成任务、进行中的事项与专注数据。
               </p>
             </div>
             <button
@@ -529,7 +581,7 @@ export const TaskWorkspace: React.FC = () => {
               ) : (
                 <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
               )}
-              {copiedSummary ? 'Copied Markdown' : 'Copy Markdown'}
+              {copiedSummary ? '已复制 Markdown' : '复制 Markdown'}
             </button>
           </div>
           <pre className="p-4 rounded-xl bg-zinc-950 text-zinc-100 text-xs font-mono whitespace-pre-wrap leading-relaxed overflow-x-auto border border-zinc-800">
@@ -576,6 +628,11 @@ export const TaskWorkspace: React.FC = () => {
         key={task.id}
         data-task-id={task.id}
         data-testid="task-item"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setTaskContextMenu({ taskId: task.id, x: e.clientX, y: e.clientY });
+        }}
         onClick={(e) => {
           e.stopPropagation();
           setSelectedTaskId(task.id);
@@ -585,35 +642,33 @@ export const TaskWorkspace: React.FC = () => {
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') setSelectedTaskId(task.id);
         }}
-        className={`group flex items-center gap-2.5 sm:gap-3 px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] rounded-lg border cursor-pointer ${
-          isSelected
-            ? 'bg-zinc-900/[0.04] border-zinc-300'
-            : 'bg-white hover:bg-zinc-50/90 border-zinc-200/70'
+        className={`group flex items-center gap-3 px-2 py-4 sm:py-3.5 min-h-[56px] cursor-pointer border-b border-zinc-200/60 last:border-b-0 transition-colors ${
+          isSelected ? 'bg-zinc-100/70' : 'hover:bg-zinc-50'
         }`}
       >
         {/* Priority Checkbox or Note Icon */}
         {task.isNote ? (
           <span
-            title="Note Item"
-            className="w-4 h-4 rounded flex items-center justify-center text-amber-600 shrink-0"
+            title="笔记"
+            className="w-[18px] h-[18px] rounded flex items-center justify-center text-amber-600 shrink-0"
           >
-            <FileText className="w-4 h-4" strokeWidth={1.75} />
+            <FileText className="w-[18px] h-[18px]" strokeWidth={1.75} />
           </span>
         ) : (
           <button
             type="button"
-            aria-label={`Mark "${task.title}" as ${isDone ? 'incomplete' : 'completed'}`}
+            aria-label={`将“${task.title}”标记为${isDone ? '未完成' : '已完成'}`}
             onClick={(e) => {
               e.stopPropagation();
               toggleTaskStatus(task.id);
             }}
-            className={`w-4 h-4 rounded-[5px] border-[1.5px] flex items-center justify-center shrink-0 ${
+            className={`w-[18px] h-[18px] rounded-[5px] border-[1.5px] flex items-center justify-center shrink-0 ${
               isDone
                 ? 'bg-zinc-400 border-zinc-400 text-white'
                 : PRIORITY_BORDER[task.priority]
             }`}
           >
-            {isDone && <Check className="w-2.5 h-2.5 stroke-[2.75] animate-check" />}
+            {isDone && <Check className="w-3 h-3 stroke-[2.75] animate-check" />}
           </button>
         )}
 
@@ -623,47 +678,45 @@ export const TaskWorkspace: React.FC = () => {
             {task.isPinned && (
               <Pin className="w-3 h-3 text-blue-600 fill-blue-600 shrink-0" strokeWidth={1.75} />
             )}
-            <span
-              className={`text-xs font-medium truncate ${
-                isDone ? 'text-zinc-400' : 'text-zinc-900'
-              }`}
-            >
+            <span className={`text-sm font-medium leading-6 line-clamp-2 ${isDone ? 'text-zinc-400' : 'text-zinc-900'}`}>
               {task.title}
             </span>
           </div>
 
           {!isDone && (
-            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-zinc-500">
               {task.subtasks.length > 0 && (
-                <span className="text-[10px] font-mono-num text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded">
+                <span className="inline-flex items-center text-xs text-zinc-500">
                   {completedSubs}/{task.subtasks.length}
                 </span>
               )}
 
               {task.durationMinutes && (
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-mono-num text-zinc-600 bg-zinc-100 px-1.5 py-0.5 rounded">
-                  <Clock className="w-2.5 h-2.5" strokeWidth={1.75} />
-                  {task.startTime ? `${task.startTime} (${task.durationMinutes}m)` : `${task.durationMinutes}m`}
+                <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+                  <Clock className="w-3 h-3" strokeWidth={1.75} />
+                  {task.startTime
+                    ? `${task.startTime}（${task.durationMinutes} 分钟）`
+                    : `${task.durationMinutes} 分钟`}
                 </span>
               )}
 
               {task.recurrenceRule && (
                 <span
-                  title={`Repeats ${task.recurrenceRule}`}
-                  className="inline-flex items-center gap-0.5 text-[10px] text-zinc-500"
+                  title={`重复规则：${RECURRENCE_LABELS[task.recurrenceRule] ?? task.recurrenceRule}`}
+                  className="inline-flex items-center gap-1 text-xs text-zinc-500"
                 >
-                  <Repeat className="w-2.5 h-2.5" strokeWidth={1.75} />
-                  {task.recurrenceRule}
+                  <Repeat className="w-3 h-3" strokeWidth={1.75} />
+                  {RECURRENCE_LABELS[task.recurrenceRule] ?? task.recurrenceRule}
                 </span>
               )}
 
               {task.constantReminder && (
                 <span
-                  title="Constant Reminder Active (Premium)"
-                  className="inline-flex items-center gap-0.5 text-[10px] text-rose-700 bg-rose-50 border border-rose-200/70 px-1.5 py-0.5 rounded font-medium"
+                   title="持续提醒"
+                  className="inline-flex items-center gap-1 text-xs text-zinc-500"
                 >
-                  <BellRing className="w-2.5 h-2.5" strokeWidth={1.75} />
-                  Constant
+                  <BellRing className="w-3 h-3" strokeWidth={1.75} />
+                  持续
                 </span>
               )}
 
@@ -671,14 +724,6 @@ export const TaskWorkspace: React.FC = () => {
                 <Paperclip className="w-3 h-3 text-zinc-400" strokeWidth={1.75} />
               )}
 
-              {task.tags.map((tg) => (
-                <span
-                  key={tg}
-                  className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-100 text-zinc-600 font-medium"
-                >
-                  #{tg}
-                </span>
-              ))}
             </div>
           )}
         </div>
@@ -704,12 +749,12 @@ export const TaskWorkspace: React.FC = () => {
               <button
                 type="button"
                 data-testid={`task-row-list-btn-${task.id}`}
-                title="Put task into a List"
+                title="移动到清单"
                 onClick={(e) => {
                   e.stopPropagation();
                   setRowListMenuTaskId((prev) => (prev === task.id ? null : task.id));
                 }}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 border border-transparent hover:border-zinc-200/80 transition-colors"
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
               >
                 {taskList ? (
                   <>
@@ -726,7 +771,7 @@ export const TaskWorkspace: React.FC = () => {
                 ) : (
                   <>
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
-                    <span className="truncate max-w-[72px]">Inbox</span>
+                    <span className="truncate max-w-[72px]">收集箱</span>
                   </>
                 )}
                 <ChevronDown className="w-2.5 h-2.5 opacity-60 shrink-0" />
@@ -746,12 +791,12 @@ export const TaskWorkspace: React.FC = () => {
                     className="absolute right-0 top-full mt-1 w-48 surface-floating bg-white rounded-xl border border-zinc-200/90 shadow-xl p-1.5 z-40 animate-popover origin-top-right"
                   >
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 px-2 py-1 border-b border-zinc-100 mb-0.5">
-                      Put into List
+                      移动到清单
                     </div>
                     <button
                       type="button"
                       onClick={() => {
-                        updateTask(task.id, { listId: 'inbox' }, 'Moved task to Inbox');
+                        updateTask(task.id, { listId: 'inbox' }, '已移到收集箱');
                         setRowListMenuTaskId(null);
                       }}
                       className={`w-full text-left px-2 py-1.5 rounded-lg text-xs flex items-center justify-between ${
@@ -762,7 +807,7 @@ export const TaskWorkspace: React.FC = () => {
                     >
                       <span className="flex items-center gap-2 truncate">
                         <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
-                        <span>Inbox</span>
+                        <span>收集箱</span>
                       </span>
                       {task.listId === 'inbox' && <Check className="w-3 h-3 shrink-0" />}
                     </button>
@@ -774,7 +819,7 @@ export const TaskWorkspace: React.FC = () => {
                           updateTask(
                             task.id,
                             { listId: l.id },
-                            `Moved task to list "${l.name}"`
+                            `已移到清单“${l.name}”`
                           );
                           setRowListMenuTaskId(null);
                         }}
@@ -802,19 +847,19 @@ export const TaskWorkspace: React.FC = () => {
 
           {task.dueDate && !isDone && (
             <span
-              className={`text-[11px] font-mono-num px-1.5 py-0.5 rounded ${
+              className={`text-xs font-medium whitespace-nowrap ${
                 isOverdue
-                  ? 'text-rose-700 bg-rose-50 font-semibold'
+                  ? 'text-rose-600'
                   : task.dueDate === todayStr
-                    ? 'text-blue-600 font-medium'
+                    ? 'text-blue-600'
                     : 'text-zinc-500'
               }`}
             >
               {task.dueDate === todayStr
-                ? 'Today'
+                ? '今天'
                 : task.dueDate === tomorrowStr
-                  ? 'Tomorrow'
-                  : format(parseISO(task.dueDate), 'MMM d')}
+                  ? '明天'
+                  : format(parseISO(task.dueDate), 'M月d日')}
             </span>
           )}
 
@@ -825,7 +870,7 @@ export const TaskWorkspace: React.FC = () => {
                   e.stopPropagation();
                   restoreTask(task.id);
                 }}
-                title="Restore Task"
+                title="恢复任务"
                 className="p-1 rounded hover:bg-emerald-50 text-emerald-600"
               >
                 <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -835,7 +880,7 @@ export const TaskWorkspace: React.FC = () => {
                   e.stopPropagation();
                   deleteTask(task.id, true);
                 }}
-                title="Delete Permanently"
+                title="永久删除"
                 className="p-1 rounded hover:bg-rose-50 text-rose-600"
               >
                 <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -849,7 +894,7 @@ export const TaskWorkspace: React.FC = () => {
                   e.stopPropagation();
                   updateTask(task.id, { isPinned: !task.isPinned });
                 }}
-                title={task.isPinned ? 'Unpin task' : 'Pin task to top'}
+                title={task.isPinned ? '取消置顶' : '置顶任务'}
                 className="hidden md:inline-flex opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-zinc-100 text-zinc-400 hover:text-zinc-900"
               >
                 <Pin className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -860,8 +905,8 @@ export const TaskWorkspace: React.FC = () => {
                   e.stopPropagation();
                   deleteTask(task.id);
                 }}
-                title="Delete task"
-                aria-label={`Delete task ${task.title}`}
+                title="删除任务"
+                aria-label={`删除任务：${task.title}`}
                 className="p-1.5 sm:p-1 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-rose-50 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
               >
                 <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -883,13 +928,13 @@ export const TaskWorkspace: React.FC = () => {
       {/* Top Toolbar */}
       <header
         onClick={(e) => e.stopPropagation()}
-        className="h-12 sm:h-13 px-3 sm:px-4 border-b border-zinc-200/80 flex items-center justify-between gap-2 bg-white/90 backdrop-blur-xs shrink-0"
+        className="h-14 px-4 sm:px-7 border-b border-zinc-200/70 flex items-center justify-between gap-3 bg-white shrink-0"
       >
         <div className="flex items-center gap-2 min-w-0">
           <button
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-            title="Toggle Sidebar"
-            aria-label="Toggle Sidebar"
+            title="切换侧边栏"
+            aria-label="切换侧边栏"
             className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 shrink-0"
           >
             <PanelLeft className="w-4 h-4" strokeWidth={1.75} />
@@ -906,28 +951,28 @@ export const TaskWorkspace: React.FC = () => {
             )
           )}
 
-          <h1 className="text-sm font-semibold text-zinc-900 truncate tracking-tight max-w-[120px] sm:max-w-[240px] md:max-w-none">
+          <h1 className="text-base font-semibold text-zinc-900 truncate tracking-tight max-w-[160px] sm:max-w-[320px] md:max-w-none">
             {headerTitle}
           </h1>
 
-          <span className="text-[11px] font-mono-num px-1.5 py-0.5 rounded-md bg-zinc-100 text-zinc-600 font-medium shrink-0">
+          <span className="text-xs text-zinc-400 font-medium shrink-0">
             {openTasks.length + pinnedTasks.length}
           </span>
 
           {activeList?.isShared && (
-            <div className="hidden sm:flex items-center -space-x-1.5 ml-2" title="Shared List Collaborators">
+            <div className="hidden sm:flex items-center -space-x-1.5 ml-2" title="共享清单协作者">
               {activeList.members.map((m) => (
                 <span
                   key={m.email}
                   style={{ backgroundColor: m.avatarColor }}
                   className="w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center ring-2 ring-white"
-                  title={`${m.name} (${m.role})`}
+                  title={`${m.name}（${m.role === 'owner' ? '所有者' : '编辑者'}）`}
                 >
                   {m.name[0]}
                 </span>
               ))}
               <span className="pl-2 text-[11px] text-zinc-400 flex items-center gap-1">
-                <Users className="w-3 h-3" strokeWidth={1.75} /> Shared
+                <Users className="w-3 h-3" strokeWidth={1.75} /> 共享
               </span>
             </div>
           )}
@@ -937,12 +982,12 @@ export const TaskWorkspace: React.FC = () => {
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div
             role="group"
-            aria-label="View Mode Switcher"
+            aria-label="视图切换"
             className="inline-flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70"
           >
             <button
               onClick={() => setViewMode('list')}
-              title="List View"
+              title="列表视图"
               className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md text-xs font-medium ${
                 viewMode === 'list'
                   ? 'bg-white text-zinc-900 shadow-2xs'
@@ -950,11 +995,11 @@ export const TaskWorkspace: React.FC = () => {
               }`}
             >
               <ListIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-              <span className="hidden md:inline">List</span>
+              <span className="hidden md:inline">列表</span>
             </button>
             <button
               onClick={() => setViewMode('kanban')}
-              title="Kanban View"
+              title="看板视图"
               className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md text-xs font-medium ${
                 viewMode === 'kanban'
                   ? 'bg-white text-zinc-900 shadow-2xs'
@@ -962,11 +1007,11 @@ export const TaskWorkspace: React.FC = () => {
               }`}
             >
               <Columns3 className="w-3.5 h-3.5" strokeWidth={1.75} />
-              <span className="hidden md:inline">Kanban</span>
+              <span className="hidden md:inline">看板</span>
             </button>
             <button
               onClick={() => setViewMode('timeline')}
-              title="Timeline View"
+              title="时间线视图"
               className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md text-xs font-medium ${
                 viewMode === 'timeline'
                   ? 'bg-white text-zinc-900 shadow-2xs'
@@ -974,19 +1019,19 @@ export const TaskWorkspace: React.FC = () => {
               }`}
             >
               <GanttChart className="w-3.5 h-3.5" strokeWidth={1.75} />
-              <span className="hidden md:inline">Timeline</span>
+              <span className="hidden md:inline">时间线</span>
             </button>
           </div>
 
           <select
-            aria-label="Sort tasks by"
+            aria-label="任务排序方式"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
             className="text-xs px-2 sm:px-2.5 py-1.5 rounded-lg border border-zinc-200/80 bg-white text-zinc-600 focus:outline-none focus:border-zinc-900 max-w-[78px] sm:max-w-none"
           >
-            <option value="priority">Priority</option>
-            <option value="dueDate">Due Date</option>
-            <option value="title">Title</option>
+            <option value="priority">优先级</option>
+            <option value="dueDate">截止日期</option>
+            <option value="title">标题</option>
           </select>
 
           {/* List Background Picker (Premium) */}
@@ -994,7 +1039,7 @@ export const TaskWorkspace: React.FC = () => {
             <div className="relative">
               <button
                 onClick={() => setShowBgPicker((v) => !v)}
-                title="Customize List Surface Texture (Premium)"
+                   title="自定义列表背景"
                 className="p-1.5 rounded-lg border border-zinc-200/80 bg-white text-zinc-600 hover:bg-zinc-50"
               >
                 <Palette className="w-4 h-4" strokeWidth={1.75} />
@@ -1002,16 +1047,16 @@ export const TaskWorkspace: React.FC = () => {
               {showBgPicker && (
                 <div className="absolute right-0 mt-1.5 w-44 surface-floating rounded-xl p-1.5 z-30 space-y-0.5 animate-popover origin-top-right">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 px-2 py-1">
-                    Surface Texture
+                    表面纹理
                   </div>
                   {(
                     [
-                      ['none', 'Clean White'],
-                      ['dots', 'Dot Matrix'],
-                      ['grid', 'Blueprint Grid'],
-                      ['gradient-ocean', 'Cool Tint'],
-                      ['gradient-sunset', 'Warm Tint'],
-                      ['gradient-forest', 'Sage Tint'],
+                      ['none', '纯净白'],
+                      ['dots', '点阵'],
+                      ['grid', '蓝图网格'],
+                      ['gradient-ocean', '冷色淡染'],
+                      ['gradient-sunset', '暖色淡染'],
+                      ['gradient-forest', '鼠尾草绿'],
                     ] as const
                   ).map(([id, label]) => (
                     <button
@@ -1040,14 +1085,14 @@ export const TaskWorkspace: React.FC = () => {
       {sidebarSelection.kind === 'smart' && sidebarSelection.id === 'trash' && (
         <div className="px-3 sm:px-4 pt-2.5 pb-1 shrink-0">
           <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-amber-50/80 border border-amber-200/80 text-xs text-amber-900">
-            <span>Items in Trash are automatically cleaned up after 30 days.</span>
+            <span>回收站中的任务将在 30 天后自动清理。</span>
             {filteredTasks.length > 0 && (
               <button
                 type="button"
                 onClick={emptyTrash}
                 className="px-2.5 py-1 rounded-md bg-rose-600 text-white text-[11px] font-semibold hover:bg-rose-700 shrink-0"
               >
-                Empty Trash
+                清空回收站
               </button>
             )}
           </div>
@@ -1058,10 +1103,10 @@ export const TaskWorkspace: React.FC = () => {
       {sidebarSelection.id !== 'trash' && sidebarSelection.id !== 'completed' && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="px-3 sm:px-4 pt-2.5 sm:pt-3 pb-2 shrink-0"
+          className="px-4 sm:px-7 pt-4 sm:pt-5 pb-3 shrink-0"
         >
-          <form onSubmit={handleQuickSubmit} className="relative">
-            <div className="flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-lg bg-zinc-100/80 border border-zinc-200/90 focus-within:bg-white focus-within:border-zinc-900 focus-within:ring-2 focus-within:ring-zinc-900/5">
+          <form onSubmit={handleQuickSubmit} className="relative mx-auto w-full max-w-[980px]">
+            <div className="flex items-center gap-2 sm:gap-2.5 px-4 py-3 rounded-xl bg-white border border-zinc-200/90 focus-within:border-zinc-400 focus-within:ring-2 focus-within:ring-zinc-900/5 transition-colors">
               <Plus className="w-4 h-4 text-zinc-400 shrink-0" strokeWidth={1.75} />
 
               {/* Selected List Chip when chosen via autocomplete */}
@@ -1081,7 +1126,7 @@ export const TaskWorkspace: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setQuickSelectedListId(null)}
-                      title="Remove target list"
+                       title="移除目标清单"
                       className="text-zinc-400 hover:text-zinc-700 ml-0.5"
                     >
                       ×
@@ -1134,10 +1179,10 @@ export const TaskWorkspace: React.FC = () => {
                 }}
                 placeholder={
                   isNarrowScreen
-                    ? `+ Add task... Try NLP (#tag or ~list)`
-                    : `+ Add task to "${headerTitle}"... Try NLP or type a list/tag name for autocomplete`
+                  ? '添加任务…'
+                  : `添加任务到“${headerTitle}”…`
                 }
-                className="flex-1 min-w-0 bg-transparent text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
               />
 
               {/* Quick Priority Picker & Actions */}
@@ -1153,8 +1198,8 @@ export const TaskWorkspace: React.FC = () => {
                   }}
                   title={
                     quickPriority
-                      ? `Priority: ${PRIORITY_BADGE[quickPriority].label} (Tap to change)`
-                      : 'Set Priority (Tap to cycle)'
+                    ? `优先级：${PRIORITY_BADGE[quickPriority].label}（点击切换）`
+                    : '设置优先级（点击循环切换）'
                   }
                   className={`sm:hidden p-1.5 rounded-md flex items-center justify-center transition-colors ${
                     quickPriority
@@ -1183,7 +1228,7 @@ export const TaskWorkspace: React.FC = () => {
                       key={p}
                       type="button"
                       onClick={() => setQuickPriority(quickPriority === p ? undefined : p)}
-                      title={`Set ${PRIORITY_BADGE[p].label} Priority`}
+                      title={`设为${PRIORITY_BADGE[p].label}优先级`}
                       className={`px-1.5 py-0.5 rounded text-[10px] font-medium border flex items-center gap-0.5 ${
                         quickPriority === p
                           ? PRIORITY_BADGE[p].color
@@ -1209,7 +1254,7 @@ export const TaskWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleVoiceInput}
-                  title="Voice Input (Auto Speech-to-Text + NLP)"
+                  title="语音输入（自动转文字 + 自然语言解析）"
                   className={`p-1.5 rounded-md ${
                     isListeningVoice
                       ? 'bg-rose-500 text-white animate-pulse'
@@ -1224,7 +1269,7 @@ export const TaskWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowTemplateMenu((v) => !v)}
-                    title="Create from Reusable Template (Premium)"
+                     title="从模板创建"
                     className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-200/60"
                   >
                     <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -1232,7 +1277,7 @@ export const TaskWorkspace: React.FC = () => {
                   {showTemplateMenu && (
                     <div className="absolute right-0 mt-2 w-64 surface-floating rounded-xl p-1.5 z-30 animate-popover origin-top-right">
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 px-2 py-1">
-                        Insert Task Template
+                        插入任务模板
                       </div>
                       {templates.map((tpl) => (
                         <button
@@ -1246,7 +1291,7 @@ export const TaskWorkspace: React.FC = () => {
                         >
                           <span className="truncate font-medium">{tpl.name}</span>
                           <span className="text-[10px] font-mono-num text-zinc-400">
-                            {tpl.subtasks.length} steps
+                           {tpl.subtasks.length} 步
                           </span>
                         </button>
                       ))}
@@ -1264,10 +1309,10 @@ export const TaskWorkspace: React.FC = () => {
               >
                 <div className="flex items-center justify-between px-2 py-1 border-b border-zinc-100 mb-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Matching Lists & Tags
+                    匹配的清单与标签
                   </span>
                   <span className="text-[10px] text-zinc-400 font-mono-num">
-                    Tab / Click to choose
+                    按 Tab 或点击选择
                   </span>
                 </div>
                 <div className="max-h-52 overflow-y-auto space-y-0.5">
@@ -1305,7 +1350,7 @@ export const TaskWorkspace: React.FC = () => {
                               : 'bg-zinc-100 text-zinc-500'
                           }`}
                         >
-                          {item.kind === 'list' ? 'List' : 'Tag'}
+                           {item.kind === 'list' ? '清单' : '标签'}
                         </span>
                       </button>
                     );
@@ -1318,7 +1363,7 @@ export const TaskWorkspace: React.FC = () => {
             {parsedPreview && parsedPreview.detectedTokens.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 mt-1.5 px-1 animate-popover">
                 <span className="text-[10px] font-semibold text-zinc-600 flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-blue-600" strokeWidth={1.75} /> Smart NLP recognized:
+                   <Sparkles className="w-3 h-3 text-blue-600" strokeWidth={1.75} /> 智能识别到：
                 </span>
                 {parsedPreview.detectedTokens.map((tok, i) => (
                   <span
@@ -1337,86 +1382,28 @@ export const TaskWorkspace: React.FC = () => {
       {/* Main Content Area: List / Kanban / Timeline */}
       <div
         key={`${sidebarSelection.kind}-${sidebarSelection.id}-${viewMode}`}
-        className="flex-1 overflow-y-auto px-4 py-2 animate-view-switch"
+        className="flex-1 overflow-y-auto px-4 sm:px-7 py-5 animate-view-switch"
       >
         {viewMode === 'list' && (
-          <div className="space-y-4 pb-8">
-            {/* Collapsible Countdown Section in Today View (matching Screenshot 3) */}
-            {sidebarSelection.kind === 'smart' &&
-              sidebarSelection.id === 'today' &&
-              countdowns.length > 0 && (
-                <section>
-                  <button
-                    type="button"
-                    onClick={() => setIsCountdownCollapsed((v) => !v)}
-                    className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 mb-1.5 px-1"
-                  >
-                    {isCountdownCollapsed ? (
-                      <ChevronRight className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
-                    )}
-                    <span>Countdown</span>
-                    <span className="text-[11px] font-mono-num text-zinc-400">
-                      {countdowns.length}
-                    </span>
-                  </button>
-
-                  {!isCountdownCollapsed && (
-                    <div className="space-y-1 animate-section-expand">
-                      {countdowns.map((cd) => {
-                        const diffDays = differenceInCalendarDays(parseISO(cd.targetDate), today);
-                        return (
-                          <div
-                            key={cd.id}
-                            onClick={() => setActiveModule('countdown')}
-                            className="flex items-center justify-between px-3 py-2 rounded-lg bg-white hover:bg-zinc-50 border border-zinc-200/70 text-xs cursor-pointer transition-colors"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span
-                                className="w-4 h-4 rounded flex items-center justify-center text-white shrink-0"
-                                style={{ backgroundColor: cd.color }}
-                              >
-                                <Hourglass className="w-2.5 h-2.5" strokeWidth={2} />
-                              </span>
-                              <span className="font-medium text-zinc-900 truncate">{cd.title}</span>
-                            </div>
-                            <span
-                              className="text-[11px] font-mono-num font-semibold shrink-0"
-                              style={{ color: cd.color }}
-                            >
-                              {diffDays === 0
-                                ? 'Today'
-                                : diffDays > 0
-                                  ? `${diffDays}d left`
-                                  : `${Math.abs(diffDays)}d ago`}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-              )}
-
+          <div className="mx-auto w-full max-w-[980px] space-y-7 pb-16">
             {/* Pinned Section */}
             {pinnedTasks.length > 0 && (
               <section>
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 mb-1.5 px-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 mb-2.5 px-1">
                   <Pin className="w-3.5 h-3.5 text-blue-600" strokeWidth={1.75} />
-                  <span>Pinned</span>
+                  <span>已置顶</span>
                   <span className="text-[11px] font-mono-num text-zinc-400">
                     {pinnedTasks.length}
                   </span>
                 </div>
-                <div className="space-y-1">{pinnedTasks.map(renderTaskRow)}</div>
+                <div className="space-y-0">{pinnedTasks.map(renderTaskRow)}</div>
               </section>
             )}
 
             {/* Dedicated Collapsible Overdue Section (Tasks not completed by due date) */}
             {overdueTasks.length > 0 && (
               <section data-testid="overdue-section">
-                <div className="flex items-center justify-between mb-1.5 px-1">
+                <div className="flex items-center justify-between mb-2.5 px-1">
                   <button
                     type="button"
                     onClick={() => setIsOverdueCollapsed((v) => !v)}
@@ -1427,7 +1414,7 @@ export const TaskWorkspace: React.FC = () => {
                     ) : (
                       <ChevronDown className="w-3.5 h-3.5 text-rose-400" strokeWidth={1.75} />
                     )}
-                    <span>Overdue</span>
+                    <span>已逾期</span>
                     <span className="text-[11px] font-mono-num px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200/70">
                       {overdueTasks.length}
                     </span>
@@ -1436,16 +1423,16 @@ export const TaskWorkspace: React.FC = () => {
                     type="button"
                     onClick={() => {
                       overdueTasks.forEach((t) =>
-                        updateTask(t.id, { dueDate: todayStr, startDate: todayStr }, 'Rescheduled overdue task to Today')
+                        updateTask(t.id, { dueDate: todayStr, startDate: todayStr }, '已将逾期任务改期到今天')
                       );
                     }}
                     className="text-[11px] font-semibold text-rose-600 hover:text-rose-800 px-2 py-0.5 rounded hover:bg-rose-50 transition-colors"
                   >
-                    Move all to Today
+                    全部移到今天
                   </button>
                 </div>
                 {!isOverdueCollapsed && (
-                  <div className="space-y-1 animate-section-expand">{overdueTasks.map(renderTaskRow)}</div>
+                  <div className="space-y-0 animate-section-expand">{overdueTasks.map(renderTaskRow)}</div>
                 )}
               </section>
             )}
@@ -1456,7 +1443,7 @@ export const TaskWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsActiveSectionCollapsed((v) => !v)}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 mb-1.5 px-1"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 mb-2.5 px-1"
                 >
                   {isActiveSectionCollapsed ? (
                     <ChevronRight className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
@@ -1465,12 +1452,12 @@ export const TaskWorkspace: React.FC = () => {
                   )}
                   <span>
                     {sidebarSelection.kind === 'smart' && sidebarSelection.id === 'today'
-                      ? 'Today'
+                      ? '今天'
                       : sidebarSelection.kind === 'smart' && sidebarSelection.id === 'overdue'
-                        ? 'Overdue'
+                        ? '已逾期'
                         : sidebarSelection.kind === 'smart' && sidebarSelection.id === 'completed'
-                          ? 'Completed'
-                          : 'Tasks'}
+                          ? '已完成'
+                          : '任务'}
                   </span>
                   <span className="text-[11px] font-mono-num text-zinc-400">
                     {openTasks.length}
@@ -1487,17 +1474,17 @@ export const TaskWorkspace: React.FC = () => {
                     <Check className="w-5 h-5" strokeWidth={1.75} />
                   </div>
                   <h3 className="text-xs font-semibold text-zinc-700">
-                    {isCompletedView ? 'No completed tasks' : 'All clear'}
+                    {isCompletedView ? '暂无已完成任务' : '暂无任务'}
                   </h3>
                   <p className="text-xs text-zinc-400 mt-1">
                     {isCompletedView
-                      ? 'Tasks you complete will appear here.'
-                      : 'Use the smart input bar above to capture tasks with natural language.'}
+                      ? '已完成的任务会显示在这里。'
+                      : '使用上方的快速添加栏记录任务，支持 #标签 与 ~清单。'}
                   </p>
                 </div>
               ) : (
                 !isActiveSectionCollapsed && (
-                  <div className="space-y-1 animate-section-expand">{openTasks.map(renderTaskRow)}</div>
+                  <div className="space-y-0 animate-section-expand">{openTasks.map(renderTaskRow)}</div>
                 )
               )}
             </section>
@@ -1509,23 +1496,23 @@ export const TaskWorkspace: React.FC = () => {
                   type="button"
                   data-testid="completed-section-toggle"
                   onClick={() => setIsCompletedCollapsed((v) => !v)}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 mb-1.5 px-1"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 mb-2.5 px-1"
                 >
                   {isCompletedCollapsed ? (
                     <ChevronRight className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
                   ) : (
                     <ChevronDown className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
                   )}
-                  <span>Completed</span>
+                  <span>已完成</span>
                   <span className="text-[11px] font-mono-num text-zinc-400">
                     {doneTasks.length}
                   </span>
                   <span className="text-[10px] text-zinc-400 font-normal ml-0.5">
-                    (past 3 days)
+                    （近 3 天）
                   </span>
                 </button>
                 {!isCompletedCollapsed && (
-                  <div className="space-y-1 animate-section-expand">{doneTasks.map(renderTaskRow)}</div>
+                  <div className="space-y-0 animate-section-expand">{doneTasks.map(renderTaskRow)}</div>
                 )}
               </section>
             )}
@@ -1565,21 +1552,21 @@ export const TaskWorkspace: React.FC = () => {
                   : [
                       {
                         id: 'col-todo',
-                        title: 'To Do',
+                        title: '待办',
                         activeItems: filteredTasks.filter((t) => t.status === 'todo'),
                         completedItems: [] as Task[],
                         onAssign: (task: Task) => updateTask(task.id, { status: 'todo' }),
                       },
                       {
                         id: 'col-progress',
-                        title: 'In Progress',
+                        title: '进行中',
                         activeItems: filteredTasks.filter((t) => t.status === 'in_progress'),
                         completedItems: [] as Task[],
                         onAssign: (task: Task) => updateTask(task.id, { status: 'in_progress' }),
                       },
                       {
                         id: 'col-done',
-                        title: 'Completed',
+                        title: '已完成',
                         activeItems: filteredTasks.filter(
                           (t) =>
                             t.status === 'completed' &&
@@ -1656,7 +1643,7 @@ export const TaskWorkspace: React.FC = () => {
                     )}
 
                     <div className="flex items-center justify-between mt-3 pt-2 border-t border-zinc-100 text-[10px] font-mono-num text-zinc-400">
-                      <span>{task.dueDate || 'No due date'}</span>
+                      <span>{task.dueDate || '无截止日期'}</span>
                       <div className="flex items-center gap-1">
                         {colIdx > 0 && (
                           <button
@@ -1665,7 +1652,7 @@ export const TaskWorkspace: React.FC = () => {
                               columns[colIdx - 1].onAssign(task);
                             }}
                             className="p-1 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600"
-                            title={`Move to ${columns[colIdx - 1].title}`}
+                            title={`移到${columns[colIdx - 1].title}`}
                           >
                             <ArrowLeft className="w-3 h-3" strokeWidth={1.75} />
                           </button>
@@ -1677,7 +1664,7 @@ export const TaskWorkspace: React.FC = () => {
                               columns[colIdx + 1].onAssign(task);
                             }}
                             className="p-1 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600"
-                            title={`Move to ${columns[colIdx + 1].title}`}
+                            title={`移到${columns[colIdx + 1].title}`}
                           >
                             <ArrowRight className="w-3 h-3" strokeWidth={1.75} />
                           </button>
@@ -1709,10 +1696,10 @@ export const TaskWorkspace: React.FC = () => {
                           <div className="pt-2 border-t border-zinc-200/70 space-y-1.5">
                             <div className="text-[10px] font-semibold text-zinc-500 px-1 flex items-center gap-1">
                               <ChevronDown className="w-3 h-3" />
-                              <span>Completed {col.completedItems.length}</span>
+                              <span>已完成 {col.completedItems.length}</span>
                               {!isCompletedView && (
                                 <span className="text-[9px] text-zinc-400 font-normal ml-0.5">
-                                  (past 3 days)
+                                  （近 3 天）
                                 </span>
                               )}
                             </div>
@@ -1738,7 +1725,7 @@ export const TaskWorkspace: React.FC = () => {
                         type="text"
                         value={newColumnName}
                         onChange={(e) => setNewColumnName(e.target.value)}
-                        placeholder="+ Add Kanban Section..."
+                        placeholder="+ 新建看板分组…"
                         className="w-full text-xs bg-transparent focus:outline-none text-zinc-700"
                       />
                     </form>
@@ -1755,11 +1742,11 @@ export const TaskWorkspace: React.FC = () => {
               <div className="flex items-center gap-2">
                 <GanttChart className="w-4 h-4 text-zinc-700" strokeWidth={1.75} />
                 <span className="text-xs font-semibold text-zinc-900">
-                  Timeline Duration View
+                  时间线时长视图
                 </span>
               </div>
               <span className="text-[11px] text-zinc-500">
-                Click +1d on any bar to extend task duration
+                点击任务条上的 +1 天可延长时长
               </span>
             </div>
 
@@ -1806,10 +1793,10 @@ export const TaskWorkspace: React.FC = () => {
                               dueDate: nextDue,
                             });
                           }}
-                          title="Extend duration +1 day"
+                          title="延长 1 天"
                           className="px-1.5 py-0.5 text-[10px] font-mono-num rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-700"
                         >
-                          +1d
+                          +1 天
                         </button>
                       </div>
                     </div>
@@ -1833,7 +1820,7 @@ export const TaskWorkspace: React.FC = () => {
                         <span className="truncate">{task.title}</span>
                         {task.durationMinutes && (
                           <span className="font-mono-num ml-1 opacity-80">
-                            {task.durationMinutes}m
+                            {task.durationMinutes} 分钟
                           </span>
                         )}
                       </div>
@@ -1847,7 +1834,7 @@ export const TaskWorkspace: React.FC = () => {
                   <div className="min-w-[820px]">
                     {/* Timeline Header Row */}
                     <div className="grid grid-cols-[240px_repeat(10,minmax(56px,1fr))] border-b border-zinc-200/80 bg-zinc-50/60 text-[11px] font-semibold text-zinc-600">
-                      <div className="px-3 py-2 border-r border-zinc-200/80">Task & Duration</div>
+                      <div className="px-3 py-2 border-r border-zinc-200/80">任务与时长</div>
                       {days.map((d) => {
                         const dStr = format(d, 'yyyy-MM-dd');
                         const isTodayCol = dStr === todayStr;
@@ -1860,7 +1847,7 @@ export const TaskWorkspace: React.FC = () => {
                           >
                             <div>{format(d, 'EEE')}</div>
                             <div className="font-mono-num text-[10px] opacity-80">
-                              {format(d, 'MMM d')}
+                              {format(d, 'M月d日')}
                             </div>
                           </div>
                         );
@@ -1882,12 +1869,12 @@ export const TaskWorkspace: React.FC = () => {
                           ) : (
                             <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
                           )}
-                          <span>Completed</span>
+                          <span>已完成</span>
                           <span className="text-[11px] font-mono-num text-zinc-400">
                             {doneTasks.length}
                           </span>
                           <span className="text-[10px] text-zinc-400 font-normal ml-0.5">
-                            (past 3 days)
+                            （近 3 天）
                           </span>
                         </div>
                         {!isCompletedCollapsed && doneTasks.map(renderTimelineRow)}
@@ -1900,6 +1887,181 @@ export const TaskWorkspace: React.FC = () => {
           </div>
         )}
       </div>
+
+      {taskContextMenu &&
+        contextTask &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70]"
+            onClick={() => setTaskContextMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setTaskContextMenu(null);
+            }}
+          >
+            <div
+              role="menu"
+              aria-label="任务操作"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                left: Math.max(8, Math.min(taskContextMenu.x, window.innerWidth - 252)),
+                top: Math.max(8, Math.min(taskContextMenu.y, window.innerHeight - 570)),
+              }}
+              className="fixed w-60 max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl surface-floating bg-white border border-zinc-200/90 shadow-2xl p-1.5 text-xs"
+            >
+              <div className="px-2.5 py-1.5 mb-1 border-b border-zinc-100 text-xs font-semibold text-zinc-800 truncate">
+                {contextTask.title}
+              </div>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openDetailNoteEditor(contextTask.id)}
+                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+              >
+                <FileText className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                编辑备注（Markdown）
+              </button>
+              <div className="px-2.5 pt-2 pb-1 text-[10px] font-semibold text-zinc-400">
+                添加元素
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openDetailSection(contextTask.id, 'schedule')}
+                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+              >
+                <Clock className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                截止日期与时间…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openDetailSection(contextTask.id, 'reminders')}
+                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+              >
+                <BellRing className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                提醒方式…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openDetailSection(contextTask.id, 'subtasks')}
+                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+              >
+                <ListIcon className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                子任务与清单…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openDetailSection(contextTask.id, 'tags')}
+                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+              >
+                <Hash className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                标签…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openDetailSection(contextTask.id, 'list')}
+                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+              >
+                <ListIcon className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                所属清单…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openDetailSection(contextTask.id, 'attachments')}
+                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+              >
+                <Paperclip className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                附件…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openDetailSection(contextTask.id, 'comments')}
+                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+              >
+                <MessageSquare className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                评论与活动记录…
+              </button>
+
+              <div className="my-1 border-t border-zinc-100" />
+
+              {contextTask.status !== 'trash' && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    toggleTaskStatus(contextTask.id);
+                    setTaskContextMenu(null);
+                  }}
+                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+                >
+                  <Check className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                  {contextTask.status === 'completed' ? '重新打开任务' : '标记为已完成'}
+                </button>
+              )}
+              {contextTask.status !== 'trash' && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    updateTask(contextTask.id, { isPinned: !contextTask.isPinned });
+                    setTaskContextMenu(null);
+                  }}
+                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+                >
+                  <Pin className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                  {contextTask.isPinned ? '取消置顶' : '置顶任务'}
+                </button>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  duplicateTask(contextTask.id);
+                  setTaskContextMenu(null);
+                }}
+                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+              >
+                <Copy className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                复制任务
+              </button>
+              {contextTask.status === 'trash' ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    restoreTask(contextTask.id);
+                    setTaskContextMenu(null);
+                  }}
+                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 hover:bg-zinc-100"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.75} />
+                  恢复任务
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    deleteTask(contextTask.id);
+                    setTaskContextMenu(null);
+                  }}
+                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-rose-600 hover:bg-rose-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-rose-500" strokeWidth={1.75} />
+                  移到回收站
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </main>
   );
 };

@@ -32,24 +32,24 @@ export const StatisticsModule: React.FC = () => {
         <div className="rounded-2xl bg-zinc-900 text-zinc-100 p-4 sm:p-6 border border-zinc-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-400/10 border border-amber-400/20 text-amber-300 text-[11px] font-semibold">
-              <Award className="w-3.5 h-3.5" strokeWidth={1.75} /> Executive Telemetry
+              <Award className="w-3.5 h-3.5" strokeWidth={1.75} /> 效率总览
             </div>
             <h1 className="text-lg font-semibold tracking-tight">
-              Productivity & Achievement Statistics
+              效率与成就统计
             </h1>
             <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
-              Your Achievement Score increases as you complete tasks on time, log Pomodoros, and maintain daily habit streaks.
+              按时完成任务、记录番茄钟并坚持每日习惯，都会提升你的成就分。
             </p>
           </div>
           <div className="bg-zinc-950/90 border border-white/[0.08] rounded-xl px-5 py-3 text-center shrink-0">
             <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">
-              Achievement Score
+              成就分
             </div>
             <div className="text-3xl font-bold font-mono-num text-white mt-0.5">
               {preferences.achievementScore}
             </div>
             <div className="text-[10px] font-mono-num text-emerald-400 font-medium mt-0.5">
-              Level 8 • Top 3% Focus
+              等级 8 · 专注力前 3%
             </div>
           </div>
         </div>
@@ -58,53 +58,53 @@ export const StatisticsModule: React.FC = () => {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-4 surface-card rounded-xl">
             <div className="flex items-center justify-between text-xs text-zinc-500">
-              <span>Completed Tasks</span>
+              <span>已完成任务</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-600" strokeWidth={1.75} />
             </div>
             <div className="text-2xl font-bold font-mono-num text-zinc-900 mt-2">
               {completedTasks.length}
             </div>
             <div className="text-[11px] font-mono-num text-emerald-600 mt-1">
-              {completionRate}% completion rate
+              完成率 {completionRate}%
             </div>
           </div>
 
           <div className="p-4 surface-card rounded-xl">
             <div className="flex items-center justify-between text-xs text-zinc-500">
-              <span>Focus Duration (7d)</span>
+              <span>近 7 天专注时长</span>
               <Timer className="w-4 h-4 text-blue-600" strokeWidth={1.75} />
             </div>
             <div className="text-2xl font-bold font-mono-num text-zinc-900 mt-2">
-              {Math.floor(totalFocusMinutes / 60)}h {totalFocusMinutes % 60}m
+              {Math.floor(totalFocusMinutes / 60)} 小时 {totalFocusMinutes % 60} 分钟
             </div>
             <div className="text-[11px] font-mono-num text-zinc-500 mt-1">
-              Across {recentFocusSessions.length} focus sessions
+              共 {recentFocusSessions.length} 次专注
             </div>
           </div>
 
           <div className="p-4 surface-card rounded-xl">
             <div className="flex items-center justify-between text-xs text-zinc-500">
-              <span>Habit Check-ins</span>
+              <span>习惯打卡</span>
               <Flame className="w-4 h-4 text-orange-500" strokeWidth={1.75} />
             </div>
             <div className="text-2xl font-bold font-mono-num text-zinc-900 mt-2">
               {totalHabitCheckins}
             </div>
             <div className="text-[11px] font-mono-num text-zinc-500 mt-1">
-              {habits.length} active daily habits
+              {habits.length} 个每日习惯进行中
             </div>
           </div>
 
           <div className="p-4 surface-card rounded-xl">
             <div className="flex items-center justify-between text-xs text-zinc-500">
-              <span>Pending Workload</span>
+              <span>待处理任务</span>
               <TrendingUp className="w-4 h-4 text-zinc-700" strokeWidth={1.75} />
             </div>
             <div className="text-2xl font-bold font-mono-num text-zinc-900 mt-2">
               {activeTasks.length}
             </div>
             <div className="text-[11px] font-mono-num text-zinc-500 mt-1">
-              {activeTasks.filter((t) => t.priority === 5).length} high-priority tasks
+              {activeTasks.filter((t) => t.priority === 5).length} 项高优先级任务
             </div>
           </div>
         </div>
@@ -116,9 +116,9 @@ export const StatisticsModule: React.FC = () => {
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-semibold text-zinc-900 flex items-center gap-2 uppercase tracking-wider">
                 <BarChart3 className="w-4 h-4 text-zinc-700" strokeWidth={1.75} />
-                7-Day Focus & Habit Consistency
+                近 7 天专注与习惯完成
               </h2>
-              <span className="text-[11px] font-mono-num text-zinc-400">Last 7 Days</span>
+              <span className="text-[11px] font-mono-num text-zinc-400">近 7 天</span>
             </div>
 
             <div className="h-44 flex items-end justify-between gap-3 pt-4 px-2">
@@ -136,7 +136,7 @@ export const StatisticsModule: React.FC = () => {
                       <div
                         style={{ height: `${heightPct}%` }}
                         className="w-full rounded-md bg-zinc-900 transition-all duration-200"
-                        title={`${dayFocus}m focus, ${dayHabits} habits completed`}
+                        title={`专注 ${dayFocus} 分钟，完成 ${dayHabits} 个习惯`}
                       />
                     </div>
                     <span className="text-[10px] font-mono-num text-zinc-500">
@@ -151,7 +151,7 @@ export const StatisticsModule: React.FC = () => {
           {/* Task Distribution by List & Priority */}
           <div className="p-5 surface-card rounded-xl space-y-4">
             <h2 className="text-xs font-semibold text-zinc-900 uppercase tracking-wider">
-              Task Distribution by List
+              按清单查看任务分布
             </h2>
             <div className="space-y-3">
               {lists.map((list) => {
@@ -168,7 +168,7 @@ export const StatisticsModule: React.FC = () => {
                         {list.name}
                       </span>
                       <span className="font-mono-num text-zinc-500">
-                        {count} tasks ({pct}%)
+                        {count} 项任务（{pct}%）
                       </span>
                     </div>
                     <div className="h-1.5 rounded-full bg-zinc-100 overflow-hidden">

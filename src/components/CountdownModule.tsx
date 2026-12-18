@@ -4,6 +4,7 @@ import { Hourglass, Pin, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CountdownItem } from '../types';
 import { COUNTDOWN_ICON_KEYS, UiIcon } from './UiIcon';
+import { COUNTDOWN_CATEGORY_LABELS } from '../utils/labels';
 
 export const CountdownModule: React.FC = () => {
   const { countdowns, addCountdown, deleteCountdown, templates, applyTemplate, setActiveModule } =
@@ -44,17 +45,17 @@ export const CountdownModule: React.FC = () => {
             <div>
               <h1 className="text-base font-semibold text-zinc-900 flex items-center gap-2 tracking-tight">
                 <Hourglass className="w-4 h-4 text-zinc-700" strokeWidth={1.75} />
-                Countdown & Day Counter ({countdowns.length}/299)
+                倒数日与纪念日（{countdowns.length}/299）
               </h1>
               <p className="text-xs text-zinc-500 mt-0.5">
-                Keep track of important launches, exams, birthdays, and milestones.
+                记录重要的发布、考试、生日和纪念日。
               </p>
             </div>
             <button
               onClick={() => setShowModal(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold"
             >
-              <Plus className="w-3.5 h-3.5" strokeWidth={1.75} /> Add Countdown
+              <Plus className="w-3.5 h-3.5" strokeWidth={1.75} /> 添加倒数日
             </button>
           </div>
 
@@ -95,18 +96,24 @@ export const CountdownModule: React.FC = () => {
 
                   <div className="my-4">
                     <div className="text-3xl font-bold font-mono-num text-zinc-900 tracking-tight">
-                      {absDays}{' '}
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                        {diff === 0 ? 'Today' : isPast ? 'Days Since' : 'Days Left'}
-                      </span>
+                      {diff === 0 ? (
+                        <span>今天</span>
+                      ) : (
+                        <>
+                          {absDays}{' '}
+                          <span className="text-[10px] font-semibold tracking-wider text-zinc-400">
+                            {isPast ? '天前' : '天后'}
+                          </span>
+                        </>
+                      )}
                     </div>
                     <h3 className="text-xs font-semibold text-zinc-800 mt-1">{item.title}</h3>
                   </div>
 
                   <div className="flex items-center justify-between text-[11px] font-mono-num text-zinc-400 pt-2.5 border-t border-zinc-100">
-                    <span>{format(parseISO(item.targetDate), 'MMM d, yyyy')}</span>
-                    <span className="capitalize px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 font-sans font-medium">
-                      {item.category}
+                    <span>{format(parseISO(item.targetDate), 'yyyy年M月d日')}</span>
+                    <span className="px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 font-sans font-medium">
+                      {COUNTDOWN_CATEGORY_LABELS[item.category] ?? item.category}
                     </span>
                   </div>
                 </div>
@@ -120,10 +127,10 @@ export const CountdownModule: React.FC = () => {
           <div>
             <h2 className="text-sm font-semibold text-zinc-900 flex items-center gap-2 tracking-tight">
               <Sparkles className="w-4 h-4 text-zinc-700" strokeWidth={1.75} />
-              Reusable Task Templates Hub
+              任务模板中心
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Launch complex checklists in one click or save any existing task as a custom template.
+              一键创建复杂清单，也可以把已有任务保存为自定义模板。
             </p>
           </div>
 
@@ -140,7 +147,7 @@ export const CountdownModule: React.FC = () => {
                     </span>
                     {tpl.durationMinutes && (
                       <span className="text-[11px] font-mono-num text-zinc-400">
-                        {tpl.durationMinutes}m
+                        {tpl.durationMinutes} 分钟
                       </span>
                     )}
                   </div>
@@ -163,7 +170,7 @@ export const CountdownModule: React.FC = () => {
                   }}
                   className="w-full py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold font-mono-num"
                 >
-                  Use Template ({tpl.subtasks.length} Subtasks)
+                  使用模板（{tpl.subtasks.length} 个子任务）
                 </button>
               </div>
             ))}
@@ -181,22 +188,22 @@ export const CountdownModule: React.FC = () => {
             onSubmit={handleCreate}
             className="surface-floating rounded-xl w-full max-w-sm p-5 space-y-3.5 animate-modal"
           >
-            <h3 className="text-sm font-semibold text-zinc-900">New Countdown Event</h3>
+            <h3 className="text-sm font-semibold text-zinc-900">新建倒数日</h3>
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1">Event Title</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1">事项名称</label>
               <input
                 type="text"
                 required
                 autoFocus
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Event title..."
+                placeholder="事项名称…"
                 className="w-full px-3 py-2 text-xs rounded-lg border border-zinc-300 focus:outline-none focus:border-zinc-900"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1.5">Icon</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1.5">图标</label>
               <div className="flex flex-wrap gap-1.5">
                 {COUNTDOWN_ICON_KEYS.map((item) => (
                   <button
@@ -229,11 +236,11 @@ export const CountdownModule: React.FC = () => {
                 onChange={(e) => setCategory(e.target.value as CountdownItem['category'])}
                 className="px-2.5 py-2 text-xs rounded-lg border border-zinc-300 bg-white"
               >
-                <option value="milestone">Milestone</option>
-                <option value="work">Work Launch</option>
-                <option value="exam">Exam</option>
-                <option value="birthday">Birthday</option>
-                <option value="holiday">Holiday</option>
+                <option value="milestone">里程碑</option>
+                <option value="work">工作发布</option>
+                <option value="exam">考试</option>
+                <option value="birthday">生日</option>
+                <option value="holiday">节日</option>
               </select>
             </div>
 
@@ -257,13 +264,13 @@ export const CountdownModule: React.FC = () => {
                 onClick={() => setShowModal(false)}
                 className="px-3 py-1.5 rounded-lg text-xs text-zinc-600 hover:bg-zinc-100"
               >
-                Cancel
+                取消
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800"
               >
-                Add Countdown
+                添加倒数日
               </button>
             </div>
           </form>

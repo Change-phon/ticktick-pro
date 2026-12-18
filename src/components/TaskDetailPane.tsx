@@ -8,8 +8,10 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   Copy,
+  Eye,
   FileText,
   Flag,
   FolderInput,
@@ -18,6 +20,7 @@ import {
   MapPin,
   MessageSquare,
   Paperclip,
+  Pencil,
   Play,
   Plus,
   Repeat,
@@ -30,6 +33,8 @@ import {
 import { useApp } from '../context/AppContext';
 import { Priority, Task } from '../types';
 import { parseNaturalLanguageTask } from '../utils/nlpParser';
+import { PRIORITY_LABELS, reminderLabelText } from '../utils/labels';
+import { MarkdownView } from './MarkdownView';
 
 interface TaskDraft {
   title: string;
@@ -73,6 +78,109 @@ const getInitialDraft = (t: Task): TaskDraft => ({
   isNote: !!t.isNote,
 });
 
+type TaskDetailActionId = 'focus' | 'note' | 'template';
+type TaskDetailBlockId =
+  | 'schedule'
+  | 'reminders'
+  | 'subtasks'
+  | 'description'
+  | 'list'
+  | 'tags'
+  | 'attachments'
+  | 'comments';
+
+interface TaskDetailLayoutItem<T extends string> {
+  id: T;
+  visible: boolean;
+}
+
+interface TaskDetailLayout {
+  actions: TaskDetailLayoutItem<TaskDetailActionId>[];
+  blocks: TaskDetailLayoutItem<TaskDetailBlockId>[];
+}
+
+const TASK_DETAIL_ACTIONS: { id: TaskDetailActionId; label: string }[] = [
+  { id: 'focus', label: '专注' },
+  { id: 'note', label: '转为笔记 / 转为任务' },
+  { id: 'template', label: '保存为模板' },
+];
+
+const TASK_DETAIL_BLOCKS: { id: TaskDetailBlockId; label: string }[] = [
+  { id: 'schedule', label: '日期与时间' },
+  { id: 'reminders', label: '提醒' },
+  { id: 'subtasks', label: '子任务与清单' },
+  { id: 'description', label: '备注（Markdown）' },
+  { id: 'list', label: '所属清单' },
+  { id: 'tags', label: '标签' },
+  { id: 'attachments', label: '附件' },
+  { id: 'comments', label: '评论与活动记录' },
+];
+
+const TASK_DETAIL_LAYOUT_KEY = 'ticktick_pro_v2_detail_layout_v3';
+
+const DEFAULT_HIDDEN_TASK_DETAIL_ACTIONS = new Set<TaskDetailActionId>(['template']);
+const DEFAULT_HIDDEN_TASK_DETAIL_BLOCKS = new Set<TaskDetailBlockId>([
+  'schedule',
+  'reminders',
+  'subtasks',
+  'list',
+  'tags',
+  'attachments',
+  'comments',
+]);
+
+const makeDefaultTaskDetailLayout = (): TaskDetailLayout => ({
+  actions: TASK_DETAIL_ACTIONS.map(({ id }) => ({
+    id,
+    visible: !DEFAULT_HIDDEN_TASK_DETAIL_ACTIONS.has(id),
+  })),
+  blocks: TASK_DETAIL_BLOCKS.map(({ id }) => ({
+    id,
+    visible: !DEFAULT_HIDDEN_TASK_DETAIL_BLOCKS.has(id),
+  })),
+});
+
+function mergeTaskDetailItems<T extends string>(
+  saved: unknown,
+  defaults: { id: T; label: string }[]
+): TaskDetailLayoutItem<T>[] {
+  const result: TaskDetailLayoutItem<T>[] = [];
+  const rawItems: unknown[] = Array.isArray(saved) ? saved : [];
+  for (const raw of rawItems) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = (raw as { id?: unknown }).id;
+    if (typeof id !== 'string' || !defaults.some((item) => item.id === id)) continue;
+    if (result.some((item) => item.id === id)) continue;
+    result.push({
+      id: id as T,
+      visible: (raw as { visible?: unknown }).visible !== false,
+    });
+  }
+  for (const item of defaults) {
+    if (!result.some((existing) => existing.id === item.id)) {
+      result.push({ id: item.id, visible: true });
+    }
+  }
+  return result;
+}
+
+function readTaskDetailLayout(): TaskDetailLayout {
+  try {
+    if (typeof localStorage === 'undefined') return makeDefaultTaskDetailLayout();
+    const saved = JSON.parse(localStorage.getItem(TASK_DETAIL_LAYOUT_KEY) || 'null') as {
+      actions?: unknown;
+      blocks?: unknown;
+    } | null;
+    if (!saved) return makeDefaultTaskDetailLayout();
+    return {
+      actions: mergeTaskDetailItems(saved.actions, TASK_DETAIL_ACTIONS),
+      blocks: mergeTaskDetailItems(saved.blocks, TASK_DETAIL_BLOCKS),
+    };
+  } catch {
+    return makeDefaultTaskDetailLayout();
+  }
+}
+
 export const TaskDetailPane: React.FC = () => {
   const {
     tasks,
@@ -99,6 +207,7 @@ export const TaskDetailPane: React.FC = () => {
     notificationPermission,
     preferences,
     startTaskFocus,
+    pushToast,
   } = useApp();
 
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
@@ -109,7 +218,7 @@ export const TaskDetailPane: React.FC = () => {
   const [activeBottomTab, setActiveBottomTab] = useState<'comments' | 'activity'>('comments');
   const [templateSavedBanner, setTemplateSavedBanner] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
-  const [isSubtasksCompletedCollapsed, setIsSubtasksCompletedCollapsed] = useState(false);
+  const [isSubtasksCompletedCollapsed, setIsSubtasksCompletedCollapsed] = useState(true);
   const [showFocusMenu, setShowFocusMenu] = useState(false);
   const [showPriorityMenu, setShowPriorityMenu] = useState(false);
   const [tagSearchInput, setTagSearchInput] = useState('');
@@ -120,7 +229,63 @@ export const TaskDetailPane: React.FC = () => {
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [isSavedNotice, setIsSavedNotice] = useState(false);
+  const [detailLayout, setDetailLayout] = useState<TaskDetailLayout>(readTaskDetailLayout);
+  const [showMoreScheduleFields, setShowMoreScheduleFields] = useState(false);
+  const [isEditingNote, setIsEditingNote] = useState(false);
+  const [noteCopied, setNoteCopied] = useState(false);
   const priorityMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TASK_DETAIL_LAYOUT_KEY, JSON.stringify(detailLayout));
+    } catch {
+      // Layout customization is local-only and must never break the task editor.
+    }
+  }, [detailLayout]);
+
+  useEffect(() => {
+    const handleShowBlock = (event: Event) => {
+      const block = (event as CustomEvent<TaskDetailBlockId>).detail;
+      if (!block) return;
+      setDetailLayout((prev) => ({
+        ...prev,
+        blocks: prev.blocks.map((item) =>
+          item.id === block ? { ...item, visible: true } : item
+        ),
+      }));
+      window.setTimeout(() => {
+        const element = document.querySelector(`[data-detail-block="${block}"]`) as HTMLElement | null;
+        if (!element) return;
+        element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        element.querySelector<HTMLElement>('textarea, input, select, button')?.focus({
+          preventScroll: true,
+        });
+      }, 160);
+    };
+    const handleEditNote = () => {
+      setDetailLayout((prev) => ({
+        ...prev,
+        blocks: prev.blocks.map((item) =>
+          item.id === 'description' ? { ...item, visible: true } : item
+        ),
+      }));
+      setIsEditingNote(true);
+      window.setTimeout(() => {
+        const element = document.querySelector(
+          '[data-detail-block="description"] textarea'
+        ) as HTMLTextAreaElement | null;
+        if (!element) return;
+        element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        element.focus({ preventScroll: true });
+      }, 160);
+    };
+    window.addEventListener('cayzify:detail-show-block', handleShowBlock);
+    window.addEventListener('cayzify:edit-task-note', handleEditNote);
+    return () => {
+      window.removeEventListener('cayzify:detail-show-block', handleShowBlock);
+      window.removeEventListener('cayzify:edit-task-note', handleEditNote);
+    };
+  }, []);
 
   // Close priority dropdown on click outside
   useEffect(() => {
@@ -162,6 +327,11 @@ export const TaskDetailPane: React.FC = () => {
     task?.recurrenceRule,
     task?.status,
   ]);
+
+  useEffect(() => {
+    setIsEditingNote(false);
+    setNoteCopied(false);
+  }, [task?.id]);
 
   const handleMouseDownResize = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -368,14 +538,14 @@ export const TaskDetailPane: React.FC = () => {
     const parsedFromTitle = titleChanged
       ? parseNaturalLanguageTask(currentDraft.title)
       : { tags: [] as string[], listName: undefined, cleanTitle: currentDraft.title };
-    let resolvedTitle = currentDraft.title.trim() || 'Untitled Task';
+    let resolvedTitle = currentDraft.title.trim() || '未命名任务';
     let resolvedListId = currentDraft.listId;
     let resolvedTags = [...currentDraft.tags];
 
     if (titleChanged && (parsedFromTitle.tags.length > 0 || parsedFromTitle.listName)) {
       resolvedTitle =
         currentDraft.title
-          .replace(/(?:^|\s)[#~][a-zA-Z0-9_-]+/g, ' ')
+          .replace(/(?:^|\s)[#~^][\p{L}\p{N}_-]+/gu, ' ')
           .replace(/\s+/g, ' ')
           .trim() || resolvedTitle;
     }
@@ -437,7 +607,7 @@ export const TaskDetailPane: React.FC = () => {
         tags: resolvedTags,
         isNote: currentDraft.isNote,
       },
-      'Saved task changes'
+      '已保存任务修改'
     );
     setTitleAutoDismissed(true);
     setIsSavedNotice(true);
@@ -447,6 +617,42 @@ export const TaskDetailPane: React.FC = () => {
   const handleDiscard = () => {
     if (task) {
       setDraft(getInitialDraft(task));
+    }
+  };
+
+  const handleCopyNote = async () => {
+    if (!currentDraft) return;
+    const markdown = currentDraft.content;
+    if (!markdown.trim()) return;
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(markdown);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = markdown;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setNoteCopied(true);
+      pushToast({ title: '已复制 Markdown', kind: 'success' });
+      window.setTimeout(() => setNoteCopied(false), 1600);
+    } else {
+      pushToast({ title: '复制失败', description: '可以点击“编辑”手动选择文本复制。', kind: 'info' });
     }
   };
 
@@ -487,10 +693,28 @@ export const TaskDetailPane: React.FC = () => {
 
   const focusButtonLabel =
     task.estimatedPomos > 0
-      ? `Focus (${task.completedPomos}/${task.estimatedPomos} Pomo)`
+      ? `专注（${task.completedPomos}/${task.estimatedPomos} 个番茄）`
       : task.completedPomos > 0
-        ? `Focus (${task.completedPomos} Pomo done)`
-        : 'Start Focus';
+        ? `专注（已完成 ${task.completedPomos} 个番茄）`
+        : '开始专注';
+
+  const detailBlockStyle = (id: TaskDetailBlockId): React.CSSProperties => {
+    const index = detailLayout.blocks.findIndex((item) => item.id === id);
+    if (index < 0) return {};
+    return {
+      order: index + 1,
+      display: detailLayout.blocks[index].visible ? undefined : 'none',
+    };
+  };
+
+  const detailActionStyle = (id: TaskDetailActionId): React.CSSProperties => {
+    const index = detailLayout.actions.findIndex((item) => item.id === id);
+    if (index < 0) return {};
+    return {
+      order: index + 1,
+      display: detailLayout.actions[index].visible ? undefined : 'none',
+    };
+  };
 
   return (
     <>
@@ -501,7 +725,7 @@ export const TaskDetailPane: React.FC = () => {
       />
 
       <aside
-        aria-label="Task Detail Inspector"
+        aria-label="任务详情面板"
         onTouchStart={(e) => {
           if (e.touches.length === 1) {
             (e.currentTarget as HTMLElement).dataset.touchX = String(e.touches[0].clientX);
@@ -538,8 +762,8 @@ export const TaskDetailPane: React.FC = () => {
         {/* PC Left-Edge Drag Resize Handle */}
         <div
           onMouseDown={handleMouseDownResize}
-          title="Drag to resize right inspector (280px – 680px)"
-          aria-label="Resize Right Inspector"
+          title="拖动调整右侧面板宽度（280px – 680px）"
+          aria-label="调整右侧详情面板宽度"
           className="hidden lg:flex absolute inset-y-0 left-0 w-2 cursor-col-resize items-center justify-center group z-20 hover:bg-blue-500/10"
         >
           <div
@@ -555,7 +779,7 @@ export const TaskDetailPane: React.FC = () => {
             {/* Status Checkbox */}
             <button
               type="button"
-              aria-label={`Mark as ${isDone ? 'incomplete' : 'completed'}`}
+              aria-label={`标记为${isDone ? '未完成' : '已完成'}`}
               onClick={() => toggleTaskStatus(task.id)}
               className={`w-4 h-4 rounded-[5px] border-[1.5px] flex items-center justify-center shrink-0 ${
                 isDone
@@ -568,7 +792,7 @@ export const TaskDetailPane: React.FC = () => {
 
             {/* List Selector with safe shrink and truncation */}
             <select
-              aria-label="Task List"
+              aria-label="任务清单"
               value={currentDraft.listId}
               onChange={(e) => {
                 const nextListId = e.target.value;
@@ -576,11 +800,11 @@ export const TaskDetailPane: React.FC = () => {
                   ...(d || getInitialDraft(task)),
                   listId: nextListId,
                 }));
-                updateTask(task.id, { listId: nextListId }, 'Moved task to list');
+                updateTask(task.id, { listId: nextListId }, '已移动任务到其他清单');
               }}
               className="text-xs font-medium text-zinc-700 bg-zinc-100 px-2 py-1 rounded-md border border-zinc-200/70 focus:outline-none min-w-0 max-w-[130px] flex-shrink truncate cursor-pointer hover:bg-zinc-200/60 transition-colors"
             >
-              <option value="inbox">Inbox</option>
+              <option value="inbox">收集箱</option>
               {lists.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -596,16 +820,16 @@ export const TaskDetailPane: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowPriorityMenu((prev) => !prev)}
-                title={`Priority: ${
+                title={`优先级：${
                   currentDraft.priority === 5
-                    ? 'High'
+                    ? '高'
                     : currentDraft.priority === 3
-                      ? 'Medium'
+                      ? '中'
                       : currentDraft.priority === 1
-                        ? 'Low'
-                        : 'None'
+                        ? '低'
+                        : '无'
                 }`}
-                aria-label="Task Priority"
+                aria-label="任务优先级"
                 className={`flex items-center gap-1 px-1.5 py-1 rounded-md text-xs font-semibold border transition-all ${
                   currentDraft.priority === 5
                     ? 'bg-rose-50 border-rose-200 text-rose-700'
@@ -628,7 +852,7 @@ export const TaskDetailPane: React.FC = () => {
                           : 'text-zinc-400'
                   }`}
                 />
-                <span className="font-mono-num text-[11px]">P{currentDraft.priority}</span>
+                <span className="text-[11px]">{PRIORITY_LABELS[currentDraft.priority] ?? '无'}</span>
                 <ChevronDown className="w-2.5 h-2.5 opacity-60" />
               </button>
 
@@ -636,10 +860,10 @@ export const TaskDetailPane: React.FC = () => {
                 <div className="absolute right-0 top-full mt-1.5 z-50 w-36 surface-floating bg-white rounded-xl p-1 shadow-xl border border-zinc-200/90 space-y-0.5 animate-popover origin-top-right">
                   {(
                     [
-                      { p: 5, label: 'High Priority', color: 'text-rose-500 fill-rose-500' },
-                      { p: 3, label: 'Medium', color: 'text-amber-500 fill-amber-500' },
-                      { p: 1, label: 'Low Priority', color: 'text-blue-500 fill-blue-500' },
-                      { p: 0, label: 'No Priority', color: 'text-zinc-400' },
+                      { p: 5, label: '高优先级', color: 'text-rose-500 fill-rose-500' },
+                      { p: 3, label: '中优先级', color: 'text-amber-500 fill-amber-500' },
+                      { p: 1, label: '低优先级', color: 'text-blue-500 fill-blue-500' },
+                      { p: 0, label: '无优先级', color: 'text-zinc-400' },
                     ] as const
                   ).map(({ p, label, color }) => (
                     <button
@@ -673,12 +897,12 @@ export const TaskDetailPane: React.FC = () => {
               disabled={!isDirty && !isSavedNotice}
               title={
                 isSavedNotice
-                  ? 'Changes saved!'
+                  ? '修改已保存！'
                   : isDirty
-                    ? 'Save changes (Ctrl+S)'
-                    : 'No unsaved changes'
+                    ? '保存修改（Ctrl+S）'
+                    : '没有未保存的修改'
               }
-              aria-label="Save Task Changes"
+              aria-label="保存任务修改"
               className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-all shrink-0 ${
                 isSavedNotice
                   ? 'bg-emerald-600 text-white shadow-2xs'
@@ -690,12 +914,12 @@ export const TaskDetailPane: React.FC = () => {
               {isSavedNotice ? (
                 <>
                   <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Saved</span>
+                  <span>已保存</span>
                 </>
               ) : (
                 <>
                   <Save className="w-3.5 h-3.5" />
-                  <span>Save</span>
+                  <span>保存</span>
                   {isDirty && (
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-300 animate-ping" />
                   )}
@@ -707,9 +931,9 @@ export const TaskDetailPane: React.FC = () => {
             <button
               type="button"
               onClick={() => deleteTask(task.id)}
-              title="Move to Trash"
-              aria-label="Delete Task"
-              className="p-1.5 rounded-md text-rose-500 hover:bg-rose-50 hover:text-rose-600 bg-rose-50/60 border border-rose-200/70 shrink-0"
+              title="移到回收站"
+              aria-label="删除任务"
+              className="lg:hidden p-1.5 rounded-md text-rose-500 hover:bg-rose-50 hover:text-rose-600 bg-rose-50/60 border border-rose-200/70 shrink-0"
             >
               <Trash2 className="w-4 h-4" strokeWidth={1.75} />
             </button>
@@ -718,8 +942,8 @@ export const TaskDetailPane: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedTaskId(null)}
-              title="Close Detail Pane (Esc)"
-              aria-label="Close Detail Pane"
+              title="关闭详情面板（Esc）"
+              aria-label="关闭详情面板"
               className="p-1.5 rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 bg-zinc-50 border border-zinc-200/80 ml-0.5 shrink-0"
             >
               <X className="w-4 h-4" strokeWidth={1.75} />
@@ -728,7 +952,7 @@ export const TaskDetailPane: React.FC = () => {
         </div>
 
         {/* Scrollable Inspector Body with mobile safe-area */}
-        <div className="flex-1 overflow-y-auto p-4 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] space-y-5">
+        <div className="flex-1 overflow-y-auto p-4 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] flex flex-col gap-5">
           {/* Title & Focus Pomo Button */}
           <div className="space-y-2.5">
             <div className="relative">
@@ -789,15 +1013,11 @@ export const TaskDetailPane: React.FC = () => {
                     handleSave();
                   }
                 }}
-                placeholder="Task name... (type #tag or ~list to assign)"
+                placeholder="任务名称…"
                 className={`w-full text-sm font-semibold focus:outline-none tracking-tight ${
                   isDone ? 'text-zinc-400' : 'text-zinc-900'
                 }`}
               />
-              <div className="text-[10px] text-zinc-400 mt-0.5">
-                Tip: Type <span className="font-mono">#tag</span> or <span className="font-mono">~list</span> in the name to assign or create lists & tags
-              </div>
-
               {/* Sidebar Task Name Autocomplete Dropdown for Lists & Tags */}
               {titleAutocompleteData && titleAutocompleteData.items.length > 0 && (
                 <div
@@ -806,10 +1026,10 @@ export const TaskDetailPane: React.FC = () => {
                 >
                   <div className="flex items-center justify-between px-2 py-1 border-b border-zinc-100 mb-1">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                      Assign List or Tag
+                      分配清单或标签
                     </span>
                     <span className="text-[10px] text-zinc-400 font-mono-num">
-                      Tab / Click
+                      Tab / 点击
                     </span>
                   </div>
                   <div className="max-h-48 overflow-y-auto space-y-0.5">
@@ -840,9 +1060,9 @@ export const TaskDetailPane: React.FC = () => {
                               {item.kind === 'tag'
                                 ? `#${item.name}`
                                 : item.kind === 'create-tag'
-                                  ? `+ Create & assign tag "#${item.name}"`
+                                  ? `+ 创建并分配标签“${item.name}”`
                                   : item.kind === 'create-list'
-                                    ? `+ Create & move to list "${item.name}"`
+                                    ? `+ 创建并移动到清单“${item.name}”`
                                     : item.name}
                             </span>
                           </span>
@@ -854,8 +1074,8 @@ export const TaskDetailPane: React.FC = () => {
                             }`}
                           >
                             {item.kind === 'list' || item.kind === 'create-list'
-                              ? 'List'
-                              : 'Tag'}
+                              ? '清单'
+                              : '标签'}
                           </span>
                         </button>
                       );
@@ -866,7 +1086,11 @@ export const TaskDetailPane: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <div className="relative">
+              <div
+                className="relative"
+                style={detailActionStyle('focus')}
+                data-detail-action="focus"
+              >
                 <button
                   type="button"
                   onClick={() => setShowFocusMenu((prev) => !prev)}
@@ -891,7 +1115,7 @@ export const TaskDetailPane: React.FC = () => {
                       <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
                         <div className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
                           <Timer className="w-3.5 h-3.5 text-zinc-600" />
-                          <span>Choose Focus Mode</span>
+                          <span>选择专注模式</span>
                         </div>
                         <button
                           type="button"
@@ -915,18 +1139,18 @@ export const TaskDetailPane: React.FC = () => {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-semibold text-zinc-900">
-                                Pomodoro Timer
+                                番茄钟
                               </span>
                               <span className="text-[10px] font-mono-num font-semibold text-zinc-600 bg-zinc-100 px-1.5 py-0.5 rounded">
-                                {preferences.pomoDuration}m
+                                {preferences.pomoDuration} 分钟
                               </span>
                             </div>
                             <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
-                              Countdown interval with automatic rest breaks.
+                              倒计时专注，结束后自动进入休息。
                             </p>
                             {task.estimatedPomos > 0 && (
                               <div className="text-[10px] text-zinc-400 mt-1 font-mono-num">
-                                Target: {task.completedPomos}/{task.estimatedPomos} completed
+                                目标：已完成 {task.completedPomos}/{task.estimatedPomos}
                               </div>
                             )}
                           </div>
@@ -944,14 +1168,14 @@ export const TaskDetailPane: React.FC = () => {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-semibold text-zinc-900">
-                                Stopwatch
+                               秒表
                               </span>
                               <span className="text-[10px] font-mono-num font-semibold text-zinc-600 bg-zinc-100 px-1.5 py-0.5 rounded">
-                                Count-up
+                                正计时
                               </span>
                             </div>
                             <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
-                              Open-ended tracking from 00:00 without countdown pressure.
+                              从 00:00 开始正计时，不受倒计时限制。
                             </p>
                           </div>
                         </button>
@@ -960,9 +1184,9 @@ export const TaskDetailPane: React.FC = () => {
                       {/* Quick Estimated Pomos Configuration */}
                       <div className="pt-2 border-t border-zinc-100 flex items-center justify-between gap-2">
                         <div className="text-[11px] text-zinc-600">
-                          <span className="font-medium">Estimated Pomos:</span>
+                          <span className="font-medium">预计番茄数：</span>
                           <span className="text-[10px] text-zinc-400 block">
-                            0 = No target set
+                            0 = 不设目标
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -1002,6 +1226,8 @@ export const TaskDetailPane: React.FC = () => {
 
               <button
                 type="button"
+                style={detailActionStyle('note')}
+                data-detail-action="note"
                 onClick={() =>
                   setDraft((d) => ({
                     ...(d || getInitialDraft(task)),
@@ -1011,11 +1237,13 @@ export const TaskDetailPane: React.FC = () => {
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200/70"
               >
                 <FileText className="w-3 h-3" strokeWidth={1.75} />
-                {currentDraft.isNote ? 'Switch to Task' : 'Convert to Note'}
+                {currentDraft.isNote ? '转为任务' : '转为笔记'}
               </button>
 
               <button
                 type="button"
+                style={detailActionStyle('template')}
+                data-detail-action="template"
                 onClick={() => {
                   saveTaskAsTemplate(task.id);
                   setTemplateSavedBanner(true);
@@ -1024,16 +1252,22 @@ export const TaskDetailPane: React.FC = () => {
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200/70"
               >
                 <BookmarkPlus className="w-3 h-3" strokeWidth={1.75} />
-                {templateSavedBanner ? 'Saved Template' : 'Save Template'}
+                {templateSavedBanner ? '模板已保存' : '保存为模板'}
               </button>
+
             </div>
           </div>
 
           {/* Schedule, Duration & Recurrence Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-zinc-50/80 border border-zinc-200/80 text-xs">
+          <div
+            style={detailBlockStyle('schedule')}
+            data-detail-block="schedule"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-zinc-50/80 border border-zinc-200/80 text-xs"
+          >
+            {showMoreScheduleFields && (
             <div>
               <label className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                <Calendar className="w-3 h-3" strokeWidth={1.75} /> Start Date
+                <Calendar className="w-3 h-3" strokeWidth={1.75} /> 开始日期
               </label>
               <input
                 type="date"
@@ -1047,10 +1281,11 @@ export const TaskDetailPane: React.FC = () => {
                 className="w-full px-2 py-1 rounded-md border border-zinc-200/90 bg-white text-xs font-mono-num"
               />
             </div>
+            )}
 
             <div>
               <label className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                <Calendar className="w-3 h-3" strokeWidth={1.75} /> Due Date
+                <Calendar className="w-3 h-3" strokeWidth={1.75} /> 截止日期
               </label>
               <input
                 type="date"
@@ -1067,7 +1302,7 @@ export const TaskDetailPane: React.FC = () => {
 
             <div>
               <label className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                <Clock className="w-3 h-3" strokeWidth={1.75} /> Start Time
+                <Clock className="w-3 h-3" strokeWidth={1.75} /> 开始时间
               </label>
               <input
                 type="time"
@@ -1082,16 +1317,17 @@ export const TaskDetailPane: React.FC = () => {
               />
             </div>
 
+            {showMoreScheduleFields && (
             <div>
               <label className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                <Clock className="w-3 h-3" strokeWidth={1.75} /> Duration (Mins)
+                <Clock className="w-3 h-3" strokeWidth={1.75} /> 时长（分钟）
               </label>
               <input
                 type="number"
                 min={5}
                 step={5}
                 value={currentDraft.durationMinutes}
-                placeholder="e.g. 60"
+                placeholder="例如：60"
                 onChange={(e) =>
                   setDraft((d) => ({
                     ...(d || getInitialDraft(task)),
@@ -1101,17 +1337,19 @@ export const TaskDetailPane: React.FC = () => {
                 className="w-full px-2 py-1 rounded-md border border-zinc-200/90 bg-white text-xs font-mono-num"
               />
             </div>
+            )}
 
+            {showMoreScheduleFields && (
             <div>
               <label className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                <Timer className="w-3 h-3" strokeWidth={1.75} /> Est. Pomodoros
+                <Timer className="w-3 h-3" strokeWidth={1.75} /> 预计番茄数
               </label>
               <input
                 type="number"
                 min={0}
                 max={99}
                 value={currentDraft.estimatedPomos || ''}
-                placeholder="0 (None)"
+                placeholder="0（不设目标）"
                 onChange={(e) =>
                   setDraft((d) => ({
                     ...(d || getInitialDraft(task)),
@@ -1121,10 +1359,12 @@ export const TaskDetailPane: React.FC = () => {
                 className="w-full px-2 py-1 rounded-md border border-zinc-200/90 bg-white text-xs font-mono-num"
               />
             </div>
+            )}
 
+            {showMoreScheduleFields && (
             <div>
               <label className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                <Repeat className="w-3 h-3" strokeWidth={1.75} /> Repeat Rule
+                <Repeat className="w-3 h-3" strokeWidth={1.75} /> 重复规则
               </label>
               <select
                 value={currentDraft.recurrenceRule}
@@ -1143,23 +1383,25 @@ export const TaskDetailPane: React.FC = () => {
                 }}
                 className="w-full px-2 py-1 rounded-md border border-zinc-200/90 bg-white text-xs"
               >
-                <option value="">Does not repeat</option>
-                <option value="daily">Daily</option>
-                <option value="weekdays">Every Weekday (Mon-Fri)</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Yearly</option>
+                <option value="">不重复</option>
+                <option value="daily">每天</option>
+                <option value="weekdays">每个工作日（周一至周五）</option>
+                <option value="weekly">每周</option>
+                <option value="monthly">每月</option>
+                <option value="yearly">每年</option>
               </select>
             </div>
+            )}
 
+            {showMoreScheduleFields && (
             <div>
               <label className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                <User className="w-3 h-3" strokeWidth={1.75} /> Assignee
+                <User className="w-3 h-3" strokeWidth={1.75} /> 指派给
               </label>
               <input
                 type="text"
                 value={currentDraft.assignee}
-                placeholder="Assign member..."
+                placeholder="输入成员姓名…"
                 onChange={(e) =>
                   setDraft((d) => ({
                     ...(d || getInitialDraft(task)),
@@ -1169,30 +1411,48 @@ export const TaskDetailPane: React.FC = () => {
                 className="w-full px-2 py-1 rounded-md border border-zinc-200/90 bg-white text-xs"
               />
             </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowMoreScheduleFields((value) => !value)}
+              className="sm:col-span-2 inline-flex items-center justify-center gap-1 py-1 text-xs font-medium text-zinc-500 hover:text-zinc-800"
+            >
+              {showMoreScheduleFields ? '收起更多字段' : '更多字段'}
+              {showMoreScheduleFields ? (
+                <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.75} />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.75} />
+              )}
+            </button>
           </div>
 
           {/* Reminders Block (Configurable Offsets, Constant Alert, Test & OS Permissions) */}
-          <div className="p-3.5 rounded-xl bg-zinc-50/80 border border-zinc-200/80 space-y-3">
+          <div
+            style={detailBlockStyle('reminders')}
+            data-detail-block="reminders"
+            className="p-3.5 rounded-xl bg-zinc-50/80 border border-zinc-200/80 space-y-3"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-zinc-700 flex items-center gap-1.5 font-mono-num">
                 <Bell className="w-3.5 h-3.5 text-zinc-600" strokeWidth={1.75} />
-                Reminders ({currentDraft.reminders.length}/5 Alerts)
+                提醒（{currentDraft.reminders.length}/5 条）
               </span>
 
               <button
                 type="button"
                 onClick={() => triggerTaskReminderNow(task.id)}
-                title="Test Reminder Alert Sound & Popup immediately"
+                title="立即测试提醒声音与弹窗"
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 hover:bg-amber-200/80 text-amber-800 border border-amber-300/80 transition-colors"
               >
                 <BellRing className="w-3 h-3 text-amber-600" />
-                Test Alert
+                测试提醒
               </button>
             </div>
 
             {/* Reminder Offset Chips */}
             <div className="space-y-1.5">
-              <div className="text-[10px] text-zinc-400 font-medium">Select alert times:</div>
+              <div className="text-[10px] text-zinc-400 font-medium">选择提醒时间：</div>
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
@@ -1228,7 +1488,7 @@ export const TaskDetailPane: React.FC = () => {
                           : 'bg-white border-zinc-200 text-zinc-600 hover:bg-zinc-100'
                       }`}
                     >
-                      {isSelected ? `✓ ${offset}` : `+ ${offset}`}
+                      {isSelected ? `✓ ${reminderLabelText(offset)}` : `+ ${reminderLabelText(offset)}`}
                     </button>
                   );
                 })}
@@ -1238,13 +1498,13 @@ export const TaskDetailPane: React.FC = () => {
             {/* Notification Permission Banner if not enabled */}
             {notificationPermission !== 'granted' && (
               <div className="flex items-center justify-between p-2 rounded-lg bg-blue-50/70 border border-blue-200/70 text-[11px]">
-                <span className="text-blue-800 font-medium">Enable OS desktop/mobile alerts</span>
+                <span className="text-blue-800 font-medium">开启系统桌面/移动端通知</span>
                 <button
                   type="button"
                   onClick={requestNotificationPermission}
                   className="px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[10px]"
                 >
-                  Enable Alerts
+                  开启提醒
                 </button>
               </div>
             )}
@@ -1263,7 +1523,7 @@ export const TaskDetailPane: React.FC = () => {
                   className="rounded text-zinc-900"
                 />
                 <BellRing className="w-3.5 h-3.5 text-rose-500" strokeWidth={1.75} />
-                <span>Constant Reminder (Repeats chime)</span>
+                <span>持续提醒（重复响铃）</span>
               </label>
 
               <label className="inline-flex items-center gap-1.5 text-xs text-zinc-700 bg-white px-2.5 py-1 rounded-md border border-zinc-200/80 cursor-pointer">
@@ -1279,7 +1539,7 @@ export const TaskDetailPane: React.FC = () => {
                   className="rounded text-zinc-900"
                 />
                 <Mail className="w-3.5 h-3.5 text-blue-600" strokeWidth={1.75} />
-                <span>Email Alert</span>
+                <span>邮件提醒</span>
               </label>
             </div>
 
@@ -1294,7 +1554,7 @@ export const TaskDetailPane: React.FC = () => {
                     locationReminder: e.target.value,
                   }))
                 }
-                placeholder="Location reminder (e.g. Office HQ, Supermarket)..."
+                placeholder="地点提醒（例如：公司、超市）…"
                 className="w-full text-xs bg-white px-2.5 py-1 rounded-md border border-zinc-200/80 focus:outline-none focus:border-zinc-900"
               />
             </div>
@@ -1302,11 +1562,15 @@ export const TaskDetailPane: React.FC = () => {
 
           {/* Subtasks / Checklists */}
           {!currentDraft.isNote && (
-            <div className="space-y-2">
+            <div
+              style={detailBlockStyle('subtasks')}
+              data-detail-block="subtasks"
+              className="space-y-2"
+            >
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 font-mono-num">
-                  Subtasks & Checklist ({task.subtasks.filter((s) => s.completed).length}/
-                  {task.subtasks.length})
+                  子任务与清单（{task.subtasks.filter((s) => s.completed).length}/
+                  {task.subtasks.length}）
                 </span>
               </div>
 
@@ -1350,7 +1614,7 @@ export const TaskDetailPane: React.FC = () => {
                         <ChevronDown className="w-3 h-3" />
                       )}
                       <span>
-                        Completed {task.subtasks.filter((sub) => sub.completed).length}
+                        已完成 {task.subtasks.filter((sub) => sub.completed).length}
                       </span>
                     </button>
                     {!isSubtasksCompletedCollapsed && (
@@ -1402,42 +1666,97 @@ export const TaskDetailPane: React.FC = () => {
                   type="text"
                   value={newSubtaskTitle}
                   onChange={(e) => setNewSubtaskTitle(e.target.value)}
-                  placeholder="+ Add checklist item..."
+                  placeholder="+ 添加清单项…"
                   className="flex-1 text-xs px-2.5 py-1.5 rounded-lg border border-zinc-200/90 focus:outline-none focus:border-zinc-900"
                 />
                 <button
                   type="submit"
                   className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 hover:bg-zinc-200 text-zinc-800"
                 >
-                  Add
+                  添加
                 </button>
               </form>
             </div>
           )}
 
-          {/* Markdown Description / Notes */}
-          <div className="space-y-1.5">
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              Description & Markdown Notes
-            </label>
-            <textarea
-              rows={5}
-              value={currentDraft.content}
-              onChange={(e) =>
-                setDraft((d) => ({
-                  ...(d || getInitialDraft(task)),
-                  content: e.target.value,
-                }))
-              }
-              placeholder="Write markdown notes, links, or code snippets..."
-              className="w-full p-3 rounded-xl border border-zinc-200/90 text-xs text-zinc-700 font-mono leading-relaxed focus:outline-none focus:border-zinc-900"
-            />
+          {/* The task body is the Markdown note itself */}
+          <div
+            style={detailBlockStyle('description')}
+            data-detail-block="description"
+            className="flex-1 min-h-[240px] flex flex-col gap-2"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              window.dispatchEvent(
+                new CustomEvent('cayzify:open-task-context-menu', {
+                  detail: { taskId: task.id, x: e.clientX, y: e.clientY },
+                })
+              );
+            }}
+          >
+            {(currentDraft.content.trim() || isEditingNote) && (
+              <div className="flex items-center justify-end gap-0.5">
+                {currentDraft.content.trim() && (
+                  <button
+                    type="button"
+                    onClick={handleCopyNote}
+                    title="复制 Markdown 原文"
+                    aria-label="复制 Markdown 原文"
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
+                  >
+                    {noteCopied ? (
+                      <Check className="w-3 h-3" strokeWidth={2} />
+                    ) : (
+                      <Copy className="w-3 h-3" strokeWidth={1.75} />
+                    )}
+                    {noteCopied ? '已复制' : '复制'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsEditingNote((value) => !value)}
+                  title={isEditingNote ? '预览 Markdown 备注' : '编辑 Markdown 备注'}
+                  aria-label={isEditingNote ? '预览 Markdown 备注' : '编辑 Markdown 备注'}
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
+                >
+                  {isEditingNote ? (
+                    <Eye className="w-3 h-3" strokeWidth={1.75} />
+                  ) : (
+                    <Pencil className="w-3 h-3" strokeWidth={1.75} />
+                  )}
+                  {isEditingNote ? '预览' : '编辑'}
+                </button>
+              </div>
+            )}
+            {isEditingNote || !currentDraft.content.trim() ? (
+              <textarea
+                rows={8}
+                autoFocus={isEditingNote}
+                value={currentDraft.content}
+                onChange={(e) =>
+                  setDraft((d) => ({
+                    ...(d || getInitialDraft(task)),
+                    content: e.target.value,
+                  }))
+                }
+                placeholder="写点什么…支持 Markdown，右键插入元素"
+                className="w-full flex-1 min-h-[260px] p-3 rounded-xl border border-zinc-200/90 text-xs text-zinc-700 font-mono leading-relaxed focus:outline-none focus:border-zinc-900"
+              />
+            ) : (
+              <div className="flex-1 min-h-[220px] rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-3.5">
+                <MarkdownView content={currentDraft.content} />
+              </div>
+            )}
           </div>
 
           {/* Put into List (Move to Existing or New List) */}
-          <div className="space-y-2 relative" data-testid="detail-move-to-list-section">
+          <div
+            style={detailBlockStyle('list')}
+            data-detail-block="list"
+            className="space-y-2 relative"
+            data-testid="detail-move-to-list-section"
+          >
             <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              <FolderInput className="w-3 h-3" strokeWidth={1.75} /> List (Put into List)
+              <FolderInput className="w-3 h-3" strokeWidth={1.75} /> 所属清单
             </span>
             <div className="flex flex-wrap gap-1.5">
               <button
@@ -1447,7 +1766,7 @@ export const TaskDetailPane: React.FC = () => {
                     ...(d || getInitialDraft(task)),
                     listId: 'inbox',
                   }));
-                  updateTask(task.id, { listId: 'inbox' }, 'Moved task to Inbox');
+                  updateTask(task.id, { listId: 'inbox' }, '已移到收集箱');
                 }}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
                   currentDraft.listId === 'inbox'
@@ -1456,7 +1775,7 @@ export const TaskDetailPane: React.FC = () => {
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-blue-500" />
-                Inbox
+                收集箱
               </button>
               {lists.map((l) => {
                 const isSelectedList = currentDraft.listId === l.id;
@@ -1470,7 +1789,7 @@ export const TaskDetailPane: React.FC = () => {
                         ...(d || getInitialDraft(task)),
                         listId: l.id,
                       }));
-                      updateTask(task.id, { listId: l.id }, `Moved task to list "${l.name}"`);
+                      updateTask(task.id, { listId: l.id }, `已移到清单“${l.name}”`);
                     }}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
                       isSelectedList
@@ -1510,12 +1829,12 @@ export const TaskDetailPane: React.FC = () => {
                     updateTask(
                       task.id,
                       { listId: targetList.id },
-                      `Moved task to list "${targetList.name}"`
+                      `已移到清单“${targetList.name}”`
                     );
                     setNewListInput('');
                   }
                 }}
-                placeholder="+ Type list name to move or create new list..."
+                placeholder="+ 输入清单名以移动或新建清单…"
                 className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-zinc-200/90 focus:outline-none focus:border-zinc-900 bg-white"
               />
               {newListInput.trim().replace(/^[~^]+/, '').length > 0 && (() => {
@@ -1538,7 +1857,7 @@ export const TaskDetailPane: React.FC = () => {
                           updateTask(
                             task.id,
                             { listId: l.id },
-                            `Moved task to list "${l.name}"`
+                            `已移到清单“${l.name}”`
                           );
                           setNewListInput('');
                         }}
@@ -1552,7 +1871,7 @@ export const TaskDetailPane: React.FC = () => {
                           {l.name}
                         </span>
                         {currentDraft.listId === l.id && (
-                          <span className="text-[10px] text-zinc-400">Current</span>
+                          <span className="text-[10px] text-zinc-400">当前</span>
                         )}
                       </button>
                     ))}
@@ -1569,14 +1888,14 @@ export const TaskDetailPane: React.FC = () => {
                           updateTask(
                             task.id,
                             { listId: created.id },
-                            `Moved task to new list "${created.name}"`
+                            `已移到新清单“${created.name}”`
                           );
                           setNewListInput('');
                         }}
                         className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-zinc-100 text-xs text-blue-600 font-semibold flex items-center justify-between"
                       >
-                        <span>+ Create & move to list "{rawQ}"</span>
-                        <span className="text-[10px] uppercase">New List</span>
+                        <span>+ 创建并移动到清单“{rawQ}”</span>
+                        <span className="text-[10px] uppercase">新建清单</span>
                       </button>
                     )}
                   </div>
@@ -1586,37 +1905,32 @@ export const TaskDetailPane: React.FC = () => {
           </div>
 
           {/* Tags with Autocomplete Input */}
-          <div className="space-y-2 relative">
+          <div
+            style={detailBlockStyle('tags')}
+            data-detail-block="tags"
+            className="space-y-2 relative"
+          >
             <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              Tags
+              标签
             </span>
             <div className="flex flex-wrap gap-1.5">
-              {tags.map((tg) => {
-                const hasTag = currentDraft.tags.includes(tg.name);
-                return (
-                  <button
-                    key={tg.id}
-                    type="button"
-                    onClick={() => {
-                      const next = hasTag
-                        ? currentDraft.tags.filter((t) => t !== tg.name)
-                        : [...currentDraft.tags, tg.name];
-                      setDraft((d) => ({
-                        ...(d || getInitialDraft(task)),
-                        tags: next,
-                      }));
-                    }}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border ${
-                      hasTag
-                        ? 'bg-zinc-900 text-white border-zinc-900'
-                        : 'bg-zinc-50 text-zinc-600 border-zinc-200/80 hover:bg-zinc-100'
-                    }`}
-                  >
-                    <Hash className="w-2.5 h-2.5" strokeWidth={1.75} />
-                    {tg.name}
-                  </button>
-                );
-              })}
+              {currentDraft.tags.map((tagName) => (
+                <button
+                  key={tagName}
+                  type="button"
+                  title={`移除标签 #${tagName}`}
+                  onClick={() => {
+                    setDraft((d) => ({
+                      ...(d || getInitialDraft(task)),
+                      tags: currentDraft.tags.filter((tag) => tag !== tagName),
+                    }));
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border bg-zinc-900 text-white border-zinc-900"
+                >
+                  <Hash className="w-2.5 h-2.5" strokeWidth={1.75} />
+                  {tagName}
+                </button>
+              ))}
             </div>
 
             {/* Inline Tag Autocomplete Input */}
@@ -1644,7 +1958,7 @@ export const TaskDetailPane: React.FC = () => {
                     setTagSearchInput('');
                   }
                 }}
-                placeholder="+ Type tag name to search or create..."
+                placeholder="+ 输入标签名以搜索或新建…"
                 className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-zinc-200/90 focus:outline-none focus:border-zinc-900 bg-white"
               />
               {tagSearchInput.trim().replace(/^#/, '').length > 0 && (() => {
@@ -1679,7 +1993,7 @@ export const TaskDetailPane: React.FC = () => {
                             #{tg.name}
                           </span>
                           {alreadySelected && (
-                            <span className="text-[10px] text-zinc-400">Added</span>
+                            <span className="text-[10px] text-zinc-400">已添加</span>
                           )}
                         </button>
                       );
@@ -1691,17 +2005,21 @@ export const TaskDetailPane: React.FC = () => {
           </div>
 
           {/* Attachments Section */}
-          <div className="space-y-2">
+          <div
+            style={detailBlockStyle('attachments')}
+            data-detail-block="attachments"
+            className="space-y-2"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 font-mono-num">
-                Attachments ({task.attachments.length}/199 per day)
+                附件（{task.attachments.length}/199）
               </span>
               <button
                 type="button"
                 onClick={() => setShowAttachForm((v) => !v)}
                 className="text-xs text-zinc-700 font-medium hover:text-zinc-900 flex items-center gap-1"
               >
-                <Plus className="w-3 h-3" strokeWidth={1.75} /> Attach
+                <Plus className="w-3 h-3" strokeWidth={1.75} /> 添加附件
               </button>
             </div>
 
@@ -1723,21 +2041,21 @@ export const TaskDetailPane: React.FC = () => {
                   required
                   value={newAttachmentName}
                   onChange={(e) => setNewAttachmentName(e.target.value)}
-                  placeholder="File or resource name..."
+                  placeholder="文件或资源名称…"
                   className="w-full px-2 py-1 text-xs rounded-md border border-zinc-200 bg-white"
                 />
                 <input
                   type="url"
                   value={newAttachmentUrl}
                   onChange={(e) => setNewAttachmentUrl(e.target.value)}
-                  placeholder="https://... (optional link)"
+                  placeholder="https://…（可选链接）"
                   className="w-full px-2 py-1 text-xs rounded-md border border-zinc-200 bg-white"
                 />
                 <button
                   type="submit"
                   className="w-full py-1.5 rounded-md bg-zinc-900 text-white text-xs font-semibold"
                 >
-                  Add Attachment
+                  添加附件
                 </button>
               </form>
             )}
@@ -1760,7 +2078,11 @@ export const TaskDetailPane: React.FC = () => {
           </div>
 
           {/* Comments & Activity Log Tabs */}
-          <div className="pt-2 border-t border-zinc-200/80">
+          <div
+            style={detailBlockStyle('comments')}
+            data-detail-block="comments"
+            className="pt-2 border-t border-zinc-200/80"
+          >
             <div className="flex items-center gap-4 mb-3">
               <button
                 type="button"
@@ -1772,7 +2094,7 @@ export const TaskDetailPane: React.FC = () => {
                 }`}
               >
                 <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Comments ({task.comments.length})
+                评论（{task.comments.length}）
               </button>
               <button
                 type="button"
@@ -1784,7 +2106,7 @@ export const TaskDetailPane: React.FC = () => {
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Activity Log ({task.activities.length})
+                活动记录（{task.activities.length}）
               </button>
             </div>
 
@@ -1813,14 +2135,14 @@ export const TaskDetailPane: React.FC = () => {
                     type="text"
                     value={newCommentText}
                     onChange={(e) => setNewCommentText(e.target.value)}
-                    placeholder="Write a comment..."
+                    placeholder="写下评论…"
                     className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200/90 focus:outline-none focus:border-zinc-900"
                   />
                   <button
                     type="submit"
                     className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-semibold"
                   >
-                    Send
+                    发送
                   </button>
                 </form>
               </div>
@@ -1850,7 +2172,7 @@ export const TaskDetailPane: React.FC = () => {
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="w-2 h-2 rounded-full bg-blue-600 animate-ping shrink-0" />
               <span className="text-[11px] font-semibold text-blue-900 truncate">
-                Unsaved changes
+                有未保存的修改
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -1859,7 +2181,7 @@ export const TaskDetailPane: React.FC = () => {
                 onClick={handleDiscard}
                 className="px-2 py-1 text-[11px] font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/70 rounded-md transition-colors"
               >
-                Discard
+                放弃
               </button>
               <button
                 type="button"
@@ -1867,7 +2189,7 @@ export const TaskDetailPane: React.FC = () => {
                 className="flex items-center gap-1 px-3 py-1 text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md shadow-xs transition-colors"
               >
                 <Save className="w-3 h-3" />
-                <span>Save</span>
+                <span>保存</span>
               </button>
             </div>
           </div>
@@ -1875,12 +2197,12 @@ export const TaskDetailPane: React.FC = () => {
 
         {/* Footer Actions: Updated timestamp, Duplicate & Trash */}
         <div className="min-h-11 px-4 border-t border-zinc-200/80 flex items-center justify-between text-xs text-zinc-400 shrink-0 font-mono-num bg-white pb-[env(safe-area-inset-bottom,0px)]">
-          <span>Updated {task.updatedAt}</span>
+          <span>更新于 {task.updatedAt}</span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => duplicateTask(task.id)}
-              title="Duplicate Task"
+              title="复制任务"
               className="p-1.5 rounded-md hover:bg-zinc-100 text-zinc-500"
             >
               <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -1888,14 +2210,15 @@ export const TaskDetailPane: React.FC = () => {
             <button
               type="button"
               onClick={() => deleteTask(task.id)}
-              title="Move to Trash"
+              title="移到回收站"
               className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold flex items-center gap-1 text-[11px]"
             >
               <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-              <span>Delete</span>
+              <span>删除</span>
             </button>
           </div>
         </div>
+
       </aside>
     </>
   );

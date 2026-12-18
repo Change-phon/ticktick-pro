@@ -43,7 +43,7 @@ export function parseNaturalLanguageTask(rawInput: string): ParsedTaskInput {
   const today = startOfToday();
 
   // 1. Extract #tags
-  working = working.replace(/(?:^|\s)#([a-zA-Z0-9_-]+)/g, (_match, tag) => {
+  working = working.replace(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu, (_match, tag) => {
     const normalized = tag.toLowerCase();
     if (!tags.includes(normalized)) {
       tags.push(normalized);
@@ -53,40 +53,40 @@ export function parseNaturalLanguageTask(rawInput: string): ParsedTaskInput {
   });
 
   // 2. Extract ~List or ^List
-  working = working.replace(/(?:^|\s)[~^]([a-zA-Z0-9_-]+)/g, (_match, list) => {
+  working = working.replace(/(?:^|\s)[~^]([\p{L}\p{N}_-]+)/gu, (_match, list) => {
     listName = list;
-    detectedTokens.push({ type: 'list', raw: `~${list}`, label: `List: ${list}` });
+      detectedTokens.push({ type: 'list', raw: `~${list}`, label: `清单：${list}` });
     return ' ';
   });
 
   // 3. Extract Priority (!high, !medium, !low, !none, !!!, !!, !)
   working = working.replace(/(?:^|\s)(!high|!urgent|!!!|!p1)(?=\s|$)/i, (match) => {
     priority = 5;
-    detectedTokens.push({ type: 'priority', raw: match.trim(), label: 'High Priority' });
+    detectedTokens.push({ type: 'priority', raw: match.trim(), label: '高优先级' });
     return ' ';
   });
   working = working.replace(/(?:^|\s)(!medium|!med|!!|!p2)(?=\s|$)/i, (match) => {
     if (priority === undefined) {
       priority = 3;
-      detectedTokens.push({ type: 'priority', raw: match.trim(), label: 'Medium Priority' });
+      detectedTokens.push({ type: 'priority', raw: match.trim(), label: '中优先级' });
     }
     return ' ';
   });
   working = working.replace(/(?:^|\s)(!low|!|!p3)(?=\s|$)/i, (match) => {
     if (priority === undefined) {
       priority = 1;
-      detectedTokens.push({ type: 'priority', raw: match.trim(), label: 'Low Priority' });
+      detectedTokens.push({ type: 'priority', raw: match.trim(), label: '低优先级' });
     }
     return ' ';
   });
 
   // 4. Extract Recurrence ("every day", "daily", "weekly", "monthly", "every weekday")
   const recurrencePatterns: { regex: RegExp; rule: string; label: string }[] = [
-    { regex: /\b(every\s+day|daily)\b/i, rule: 'daily', label: 'Repeats Daily' },
-    { regex: /\b(every\s+weekday|weekdays)\b/i, rule: 'weekdays', label: 'Repeats Weekdays' },
-    { regex: /\b(every\s+week|weekly)\b/i, rule: 'weekly', label: 'Repeats Weekly' },
-    { regex: /\b(every\s+month|monthly)\b/i, rule: 'monthly', label: 'Repeats Monthly' },
-    { regex: /\b(every\s+year|yearly|annually)\b/i, rule: 'yearly', label: 'Repeats Yearly' },
+    { regex: /\b(every\s+day|daily)\b/i, rule: 'daily', label: '每天重复' },
+    { regex: /\b(every\s+weekday|weekdays)\b/i, rule: 'weekdays', label: '工作日重复' },
+    { regex: /\b(every\s+week|weekly)\b/i, rule: 'weekly', label: '每周重复' },
+    { regex: /\b(every\s+month|monthly)\b/i, rule: 'monthly', label: '每月重复' },
+    { regex: /\b(every\s+year|yearly|annually)\b/i, rule: 'yearly', label: '每年重复' },
   ];
   for (const item of recurrencePatterns) {
     const m = working.match(item.regex);
@@ -109,24 +109,24 @@ export function parseNaturalLanguageTask(rawInput: string): ParsedTaskInput {
     detectedTokens.push({
       type: 'date',
       raw: inDaysMatch[0],
-      label: format(addDays(today, days), 'MMM d'),
+      label: format(addDays(today, days), 'M月d日'),
     });
     working = working.replace(inDaysMatch[0], ' ');
   } else if (/\b(today|tonight|tod)\b/i.test(working)) {
     const m = working.match(/\b(today|tonight|tod)\b/i)!;
     dueDate = format(today, 'yyyy-MM-dd');
-    detectedTokens.push({ type: 'date', raw: m[0], label: 'Today' });
+    detectedTokens.push({ type: 'date', raw: m[0], label: '今天' });
     working = working.replace(/\b(today|tonight|tod)\b/i, ' ');
   } else if (/\b(tomorrow|tmr|tmrw)\b/i.test(working)) {
     const m = working.match(/\b(tomorrow|tmr|tmrw)\b/i)!;
     dueDate = format(addDays(today, 1), 'yyyy-MM-dd');
-    detectedTokens.push({ type: 'date', raw: m[0], label: 'Tomorrow' });
+    detectedTokens.push({ type: 'date', raw: m[0], label: '明天' });
     working = working.replace(/\b(tomorrow|tmr|tmrw)\b/i, ' ');
   } else if (/\b(next\s+week|next\s+monday)\b/i.test(working)) {
     const m = working.match(/\b(next\s+week|next\s+monday)\b/i)!;
     const target = nextMonday(today);
     dueDate = format(target, 'yyyy-MM-dd');
-    detectedTokens.push({ type: 'date', raw: m[0], label: format(target, 'EEE, MMM d') });
+    detectedTokens.push({ type: 'date', raw: m[0], label: format(target, 'M月d日 EEE') });
     working = working.replace(/\b(next\s+week|next\s+monday)\b/i, ' ');
   }
 
@@ -157,7 +157,7 @@ export function parseNaturalLanguageTask(rawInput: string): ParsedTaskInput {
     detectedTokens.push({
       type: 'time',
       raw: rangeMatch[0],
-      label: `${startTime} – ${endTime}${durationMinutes ? ` (${durationMinutes}m)` : ''}`,
+      label: `${startTime} – ${endTime}${durationMinutes ? `（${durationMinutes} 分钟）` : ''}`,
     });
     working = working.replace(rangeMatch[0], ' ');
   } else {
@@ -190,7 +190,7 @@ export function parseNaturalLanguageTask(rawInput: string): ParsedTaskInput {
     detectedTokens.push({
       type: 'time',
       raw: durationMatch[0],
-      label: `Duration: ${durationMinutes}m`,
+      label: `时长：${durationMinutes} 分钟`,
     });
     working = working.replace(durationMatch[0], ' ');
   }

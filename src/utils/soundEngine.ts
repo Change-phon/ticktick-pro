@@ -1,5 +1,5 @@
 /**
- * Web Audio API Synthesizer for TickTick Premium White Noise & Task Chimes
+ * Web Audio API Synthesizer for Cayzify White Noise & Task Chimes
  * Generates studio-quality ambient noise (Rain, Forest Wind, Deep Focus Pink Noise,
  * Binaural Alpha Waves, Cozy Brown Noise, Ticking Clock) without external MP3 dependencies.
  */
@@ -22,13 +22,13 @@ export interface WhiteNoiseOption {
 }
 
 export const WHITE_NOISE_OPTIONS: WhiteNoiseOption[] = [
-  { id: 'none', name: 'Silent', subtitle: 'No ambient audio', isPremium: false, icon: 'volume-x' },
-  { id: 'clock-tick', name: 'Mechanical Tick', subtitle: '60 BPM precision pulse', isPremium: false, icon: 'clock' },
-  { id: 'rain', name: 'Summer Rain', subtitle: 'Bandpass rainfall texture', isPremium: true, icon: 'cloud-rain' },
-  { id: 'cafe-brown', name: 'Warm Study', subtitle: 'Low-frequency brown noise', isPremium: true, icon: 'coffee' },
-  { id: 'forest-wind', name: 'Pine Breeze', subtitle: 'LFO-modulated wind filter', isPremium: true, icon: 'trees' },
-  { id: 'deep-pink', name: 'Flow State', subtitle: 'Balanced -3dB/oct pink noise', isPremium: true, icon: 'waves' },
-  { id: 'binaural-alpha', name: 'Alpha 10Hz', subtitle: '400Hz / 410Hz harmonic carrier', isPremium: true, icon: 'activity' },
+  { id: 'none', name: '静音', subtitle: '无环境音', isPremium: false, icon: 'volume-x' },
+  { id: 'clock-tick', name: '机械滴答', subtitle: '60 BPM 精准节拍', isPremium: false, icon: 'clock' },
+  { id: 'rain', name: '夏日雨声', subtitle: '带通滤波雨声', isPremium: true, icon: 'cloud-rain' },
+  { id: 'cafe-brown', name: '暖意书房', subtitle: '低频布朗噪音', isPremium: true, icon: 'coffee' },
+  { id: 'forest-wind', name: '松林微风', subtitle: 'LFO 调制风声', isPremium: true, icon: 'trees' },
+  { id: 'deep-pink', name: '心流状态', subtitle: '均衡 -3dB/oct 粉红噪音', isPremium: true, icon: 'waves' },
+  { id: 'binaural-alpha', name: '阿尔法 10Hz', subtitle: '400Hz / 410Hz 谐波载波', isPremium: true, icon: 'activity' },
 ];
 
 class SoundEngine {

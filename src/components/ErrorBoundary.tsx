@@ -54,12 +54,12 @@ export class ErrorBoundary extends Component<Props, State> {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      alert('Could not generate backup: ' + (err as Error).message);
+      alert('无法生成备份：' + (err as Error).message);
     }
   };
 
   private handleClearCache = () => {
-    if (confirm('This will reset your local cached data. Ensure you have downloaded a backup first. Proceed?')) {
+    if (confirm('这会重置本地缓存数据。请确保已先下载备份，是否继续？')) {
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
         if (key && key.startsWith('ticktick_pro_v2_')) {
@@ -72,7 +72,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
-      const module = this.props.moduleName || 'Application';
+      const module = this.props.moduleName || '应用';
       return (
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center min-h-[400px] bg-zinc-50">
           <div className="max-w-md w-full surface-card rounded-2xl p-6 sm:p-8 border border-zinc-200/90 shadow-xl space-y-5">
@@ -82,17 +82,17 @@ export class ErrorBoundary extends Component<Props, State> {
 
             <div className="space-y-1.5">
               <h2 className="text-base font-bold text-zinc-900 tracking-tight">
-                {module} Encountered an Error
+                {module}发生错误
               </h2>
               <p className="text-xs text-zinc-500 leading-relaxed">
-                An unexpected runtime condition occurred. Your data in storage is safe. You can reload, safely return home, or save an offline backup.
+                发生了意外的运行错误。你的本地数据仍然安全，可以重新加载、返回首页，或先保存一份离线备份。
               </p>
             </div>
 
             {this.state.error && (
               <details className="text-left bg-zinc-100/80 rounded-lg p-2.5 text-[11px] font-mono border border-zinc-200/80 max-h-32 overflow-y-auto text-zinc-700">
                 <summary className="font-semibold cursor-pointer text-zinc-600 hover:text-zinc-900 select-none">
-                  Technical Error Details
+                  技术错误详情
                 </summary>
                 <div className="mt-2 text-rose-700 font-medium whitespace-pre-wrap break-all">
                   {this.state.error.toString()}
@@ -112,7 +112,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 transition-colors"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                Reload Page
+                重新加载
               </button>
 
               {this.props.onReset ? (
@@ -125,7 +125,7 @@ export class ErrorBoundary extends Component<Props, State> {
                   className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-100 text-zinc-800 hover:bg-zinc-200 transition-colors"
                 >
                   <Home className="w-3.5 h-3.5" />
-                  Return to Tasks
+                  返回任务
                 </button>
               ) : (
                 <button
@@ -134,7 +134,7 @@ export class ErrorBoundary extends Component<Props, State> {
                   className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-100 text-zinc-800 hover:bg-zinc-200 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Export Backup
+                  导出备份
                 </button>
               )}
             </div>
@@ -145,14 +145,14 @@ export class ErrorBoundary extends Component<Props, State> {
                 onClick={this.handleDownloadBackup}
                 className="hover:text-zinc-700 flex items-center gap-1"
               >
-                <Download className="w-3 h-3" /> Save JSON Backup
+                <Download className="w-3 h-3" /> 保存 JSON 备份
               </button>
               <button
                 type="button"
                 onClick={this.handleClearCache}
                 className="hover:text-rose-600 flex items-center gap-1"
               >
-                <Trash2 className="w-3 h-3" /> Clear Corrupt Cache
+                <Trash2 className="w-3 h-3" /> 清除损坏的缓存
               </button>
             </div>
           </div>

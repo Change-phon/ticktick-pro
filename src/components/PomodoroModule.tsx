@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { format } from 'date-fns';
+import { addDays, format, startOfToday } from 'date-fns';
 import {
   CheckCircle2,
   Clock,
   Headphones,
   Pause,
+  Palette,
   Play,
   Plus,
   RotateCcw,
@@ -18,6 +19,117 @@ import { useApp } from '../context/AppContext';
 import { pruneOldFocusSessions } from '../utils/focusLogs';
 import { WHITE_NOISE_OPTIONS } from '../utils/soundEngine';
 import { UiIcon } from './UiIcon';
+
+const POMO_BACKGROUND_STORAGE_KEY = 'ticktick_pro_v2_pomodoro_background';
+
+type PomoBackground =
+  | { kind: 'preset'; presetId: string }
+  | { kind: 'image'; dataUrl: string };
+
+type PomoBackgroundPreset = {
+  id: string;
+  name: string;
+  light: string;
+  dark: string;
+};
+
+const POMO_BACKGROUND_PRESETS: PomoBackgroundPreset[] = [
+  {
+    id: 'morning-mist',
+    name: '晨雾',
+    light: 'radial-gradient(120% 110% at 18% 0%, #dbe9f6 0%, #f3e9e2 48%, #f7f1e8 100%)',
+    dark: 'radial-gradient(120% 110% at 18% 0%, #273b50 0%, #272a2f 48%, #1a1815 100%)',
+  },
+  {
+    id: 'pine',
+    name: '松林',
+    light: 'radial-gradient(120% 110% at 75% 0%, #d9e6d9 0%, #eef0e4 48%, #ece2d3 100%)',
+    dark: 'radial-gradient(120% 110% at 75% 0%, #244034 0%, #242b24 48%, #191815 100%)',
+  },
+  {
+    id: 'sea-salt',
+    name: '海盐',
+    light: 'linear-gradient(135deg, #dbe8ee 0%, #f2f3ef 48%, #e7dfd4 100%)',
+    dark: 'linear-gradient(135deg, #1d3540 0%, #252c2e 48%, #181615 100%)',
+  },
+  {
+    id: 'dusk',
+    name: '暮色',
+    light: 'radial-gradient(120% 110% at 22% 0%, #eadce9 0%, #f3e8dc 50%, #e9dfd2 100%)',
+    dark: 'radial-gradient(120% 110% at 22% 0%, #3e2f45 0%, #2f2629 50%, #191614 100%)',
+  },
+];
+
+const DEFAULT_POMO_CANVAS_LIGHT =
+  'radial-gradient(120% 100% at 50% 0%, #fbf8f2 0%, #f2ede4 48%, #eae2d8 100%)';
+const DEFAULT_POMO_CANVAS_DARK =
+  'radial-gradient(120% 100% at 50% 0%, #3b3129 0%, #29221d 48%, #1b1714 100%)';
+
+function readPomoBackground(): PomoBackground | null {
+  try {
+    const raw = window.localStorage.getItem(POMO_BACKGROUND_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const candidate = parsed as { kind?: string; presetId?: string; dataUrl?: string };
+    if (candidate.kind === 'preset' && typeof candidate.presetId === 'string') {
+      return POMO_BACKGROUND_PRESETS.some((preset) => preset.id === candidate.presetId)
+        ? { kind: 'preset', presetId: candidate.presetId }
+        : null;
+    }
+    if (
+      candidate.kind === 'image' &&
+      typeof candidate.dataUrl === 'string' &&
+      candidate.dataUrl.startsWith('data:image/')
+    ) {
+      return { kind: 'image', dataUrl: candidate.dataUrl };
+    }
+  } catch {
+    // Ignore invalid or unavailable local storage and fall back to the theme canvas.
+  }
+  return null;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Unable to read image'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function preparePomoBackgroundImage(file: File): Promise<string> {
+  const source = await readFileAsDataUrl(file);
+  const image = new Image();
+  image.src = source;
+  await new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve();
+    image.onerror = () => reject(new Error('Unable to decode image'));
+  });
+  if (!image.naturalWidth || !image.naturalHeight) {
+    throw new Error('Empty image');
+  }
+
+  const longestSide = Math.max(image.naturalWidth, image.naturalHeight);
+  const sourceIsSmallEnough = longestSide <= 1920 && source.length <= 700_000;
+  if (sourceIsSmallEnough) return source;
+
+  const scale = Math.min(1, 1920 / longestSide);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return source;
+  ctx.fillStyle = '#15120f';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  let result = canvas.toDataURL('image/jpeg', 0.8);
+  if (result.length > 1_200_000) {
+    result = canvas.toDataURL('image/jpeg', 0.62);
+  }
+  return result;
+}
 
 export const PomodoroModule: React.FC = () => {
   const {
@@ -57,6 +169,47 @@ export const PomodoroModule: React.FC = () => {
   const [showPomoSettings, setShowPomoSettings] = useState(false);
   const [mobileTab, setMobileTab] = useState<'timer' | 'history'>('timer');
   const [stopwatchLaps, setStopwatchLaps] = useState<{ index: number; totalSec: number; splitSec: number }[]>([]);
+  const [pomoBackground, setPomoBackground] = useState<PomoBackground | null>(readPomoBackground);
+  const [pomoBackgroundError, setPomoBackgroundError] = useState<string | null>(null);
+  const [isPreparingPomoBackground, setIsPreparingPomoBackground] = useState(false);
+
+  const applyPomoBackground = (next: PomoBackground | null) => {
+    try {
+      if (next) {
+        window.localStorage.setItem(POMO_BACKGROUND_STORAGE_KEY, JSON.stringify(next));
+      } else {
+        window.localStorage.removeItem(POMO_BACKGROUND_STORAGE_KEY);
+      }
+      setPomoBackground(next);
+      setPomoBackgroundError(null);
+    } catch {
+      setPomoBackgroundError('图片太大，未能保存到本地。请换一张更小的图片。');
+    }
+  };
+
+  const handlePomoBackgroundUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setPomoBackgroundError('请选择图片文件。');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setPomoBackgroundError('图片请控制在 15 MB 以内。');
+      return;
+    }
+    setPomoBackgroundError(null);
+    setIsPreparingPomoBackground(true);
+    try {
+      const dataUrl = await preparePomoBackgroundImage(file);
+      applyPomoBackground({ kind: 'image', dataUrl });
+    } catch {
+      setPomoBackgroundError('无法读取这张图片，请换一张试试。');
+    } finally {
+      setIsPreparingPomoBackground(false);
+    }
+  };
 
   const handleRecordLap = () => {
     setStopwatchLaps((prev) => {
@@ -121,9 +274,67 @@ export const PomodoroModule: React.FC = () => {
   const todayFocusMinutes = todaySessions.reduce((acc, s) => acc + s.durationMinutes, 0);
   const totalFocusMinutes = recentSessions.reduce((acc, s) => acc + s.durationMinutes, 0);
 
+  const focusWeek = useMemo(() => {
+    const todayDate = startOfToday();
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+    return Array.from({ length: 7 }, (_, index) => {
+      const day = addDays(todayDate, index - 6);
+      const dayKey = format(day, 'yyyy-MM-dd');
+      const daySessions = recentSessions.filter((session) => session.startTime.slice(0, 10) === dayKey);
+      const pomoMinutes = daySessions
+        .filter((session) => session.mode === 'pomo')
+        .reduce((sum, session) => sum + session.durationMinutes, 0);
+      const stopwatchMinutes = daySessions
+        .filter((session) => session.mode === 'stopwatch')
+        .reduce((sum, session) => sum + session.durationMinutes, 0);
+      return {
+        key: dayKey,
+        weekday: index === 6 ? '今天' : weekdays[day.getDay()],
+        shortDate: format(day, 'M/d'),
+        pomoMinutes,
+        stopwatchMinutes,
+        totalMinutes: pomoMinutes + stopwatchMinutes,
+      };
+    });
+  }, [recentSessions]);
+  const maxFocusMinutes = Math.max(
+    1,
+    ...focusWeek.map((day) => day.totalMinutes),
+    preferences.dailyFocusMinutesGoal || 0
+  );
+
   const circleRadius = 110;
   const circumference = 2 * Math.PI * circleRadius;
   const strokeDashoffset = circumference * (1 - progressRatio);
+
+  const isDarkTheme = Boolean(preferences.darkMode);
+  const activeBackgroundPreset =
+    pomoBackground?.kind === 'preset'
+      ? POMO_BACKGROUND_PRESETS.find((preset) => preset.id === pomoBackground.presetId)
+      : undefined;
+  const timerCanvasImage =
+    pomoBackground?.kind === 'image'
+      ? `url("${pomoBackground.dataUrl}")`
+      : activeBackgroundPreset
+        ? isDarkTheme
+          ? activeBackgroundPreset.dark
+          : activeBackgroundPreset.light
+        : isDarkTheme
+          ? DEFAULT_POMO_CANVAS_DARK
+          : DEFAULT_POMO_CANVAS_LIGHT;
+  const timerCanvasStyle: React.CSSProperties = {
+    backgroundImage: timerCanvasImage,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+    backgroundColor: isDarkTheme ? '#1b1714' : '#f2ede4',
+  };
+  const timerCanvasOverlayStyle: React.CSSProperties | undefined = pomoBackground
+    ? {
+        backgroundImage: isDarkTheme
+          ? 'linear-gradient(180deg, rgba(16, 13, 11, 0.36) 0%, rgba(16, 13, 11, 0.52) 55%, rgba(16, 13, 11, 0.68) 100%)'
+          : 'linear-gradient(180deg, rgba(250, 247, 242, 0.46) 0%, rgba(250, 247, 242, 0.64) 55%, rgba(250, 247, 242, 0.76) 100%)',
+      }
+    : undefined;
 
   return (
     <div className="flex-1 flex flex-col lg:flex-row h-full bg-zinc-50/70 overflow-y-auto">
@@ -140,7 +351,7 @@ export const PomodoroModule: React.FC = () => {
             }`}
           >
             <Timer className="w-3.5 h-3.5" />
-            <span>Focus Timer</span>
+            <span>专注计时</span>
           </button>
           <button
             type="button"
@@ -152,18 +363,26 @@ export const PomodoroModule: React.FC = () => {
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span>Records & Stats ({recentSessions.length})</span>
+            <span>记录与统计（{recentSessions.length}）</span>
           </button>
         </div>
       </div>
 
       {/* Left / Center: Interactive Focus Timer & White Noise Studio */}
       <div
-        className={`flex-1 p-3.5 sm:p-6 flex-col items-center justify-start lg:justify-center ${
+        style={timerCanvasStyle}
+        className={`relative flex-1 min-w-0 flex-col items-center justify-start lg:justify-center ${
           mobileTab === 'timer' ? 'flex' : 'hidden lg:flex'
         }`}
       >
-        <div className="w-full max-w-md surface-card rounded-2xl p-4 sm:p-6 flex flex-col items-center space-y-4 sm:space-y-5">
+        {pomoBackground && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={timerCanvasOverlayStyle}
+          />
+        )}
+        <div className="relative z-10 w-full max-w-4xl flex flex-col items-center space-y-4 sm:space-y-5 px-4 sm:px-6 lg:px-8 py-4 sm:py-5">
           {/* Mode Switcher: Pomo vs Stopwatch + Timer Settings (Switching tabs NEVER stops a running timer) */}
           <div className="w-full flex items-center justify-between">
             <div className="inline-flex bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70">
@@ -175,7 +394,7 @@ export const PomodoroModule: React.FC = () => {
                     : 'text-zinc-500 hover:text-zinc-900'
                 }`}
               >
-                <span>Pomodoro</span>
+                <span>番茄钟</span>
                 {pomoTimerRunning && (
                   <span
                     data-testid="pomo-running-indicator"
@@ -191,7 +410,7 @@ export const PomodoroModule: React.FC = () => {
                     : 'text-zinc-500 hover:text-zinc-900'
                 }`}
               >
-                <span>Stopwatch</span>
+                <span>秒表</span>
                 {stopwatchRunning && (
                   <span
                     data-testid="stopwatch-running-indicator"
@@ -201,13 +420,24 @@ export const PomodoroModule: React.FC = () => {
               </button>
             </div>
 
-            <button
-              onClick={() => setShowPomoSettings((v) => !v)}
-              title="Customize Pomodoro Durations"
-              className="p-2 rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-            >
-              <Settings2 className="w-4 h-4" strokeWidth={1.75} />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setShowPomoSettings(true)}
+                title="自定义计时器背景"
+                aria-label="自定义计时器背景"
+                className="p-2 rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                <Palette className="w-4 h-4" strokeWidth={1.75} />
+              </button>
+              <button
+                onClick={() => setShowPomoSettings((v) => !v)}
+                title="自定义番茄钟时长"
+                aria-label="自定义番茄钟时长"
+                className="p-2 rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                <Settings2 className="w-4 h-4" strokeWidth={1.75} />
+              </button>
+            </div>
           </div>
 
           {/* Phase Pills for Pomodoro Mode */}
@@ -215,9 +445,9 @@ export const PomodoroModule: React.FC = () => {
             <div className="flex flex-wrap sm:flex-nowrap justify-center items-center gap-1.5 font-mono-num animate-view-switch">
               {(
                 [
-                  ['work', `Focus (${preferences.pomoDuration}m)`],
-                  ['short_break', `Short (${preferences.shortBreakDuration}m)`],
-                  ['long_break', `Long (${preferences.longBreakDuration}m)`],
+                   ['work', `专注 ${preferences.pomoDuration} 分钟`],
+                   ['short_break', `短休息 ${preferences.shortBreakDuration} 分钟`],
+                   ['long_break', `长休息 ${preferences.longBreakDuration} 分钟`],
                 ] as const
               ).map(([phaseId, label]) => (
                 <button
@@ -238,21 +468,21 @@ export const PomodoroModule: React.FC = () => {
           {/* Target Task Selector */}
           <div className="w-full">
             <label className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 text-center mb-1">
-              Focusing On Task
+              专注任务
             </label>
             <select
               value={activePomoTaskId || ''}
               onChange={(e) => setActivePomoTaskId(e.target.value || null)}
               className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-zinc-50 text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-900"
             >
-              <option value="">General Deep Work Session</option>
+              <option value="">通用深度专注</option>
               {openTasks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.title}{' '}
                   {t.estimatedPomos > 0
-                    ? `(${t.completedPomos}/${t.estimatedPomos} Pomo)`
+                    ? `（${t.completedPomos}/${t.estimatedPomos} 个番茄）`
                     : t.completedPomos > 0
-                      ? `(${t.completedPomos} Pomo)`
+                      ? `（${t.completedPomos} 个番茄）`
                       : ''}
                 </option>
               ))}
@@ -263,7 +493,7 @@ export const PomodoroModule: React.FC = () => {
           {pomoMode === 'pomo' ? (
             <div
               data-testid="pomo-timer-dial"
-              className="relative w-48 h-48 sm:w-56 sm:h-56 md:w-60 md:h-60 flex items-center justify-center animate-view-switch"
+              className="relative w-60 h-60 sm:w-72 sm:h-72 lg:w-80 lg:h-80 flex items-center justify-center animate-view-switch"
             >
               {/* Breathing Aura Ring when Pomodoro is running */}
               {pomoTimerRunning && (
@@ -338,23 +568,23 @@ export const PomodoroModule: React.FC = () => {
 
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                 <span className="text-[10px] font-semibold uppercase tracking-widest text-blue-600 mb-1">
-                  {pomoPhase === 'work' ? 'Countdown Timer' : 'Break Timer'}
+                   {pomoPhase === 'work' ? '倒计时' : '休息计时'}
                 </span>
-                <span className="text-4xl sm:text-5xl font-bold font-mono-num tracking-tight text-zinc-900">
+                <span className="text-5xl sm:text-6xl font-bold font-mono-num tracking-tight text-zinc-900">
                   {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
                 </span>
                 <span className="text-xs font-medium text-zinc-400 mt-1 sm:mt-1.5 flex items-center gap-1.5">
                   {pomoTimerRunning && (
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping" />
                   )}
-                  {pomoTimerRunning ? 'Deep work in progress' : 'Ready to focus'}
+                   {pomoTimerRunning ? '深度专注中' : '准备开始专注'}
                 </span>
               </div>
             </div>
           ) : (
             <div
               data-testid="stopwatch-dial"
-              className="relative w-48 h-48 sm:w-56 sm:h-56 md:w-60 md:h-60 flex items-center justify-center animate-view-switch"
+              className="relative w-60 h-60 sm:w-72 sm:h-72 lg:w-80 lg:h-80 flex items-center justify-center animate-view-switch"
             >
               {/* Expanding Sonar Ripple Ring when Stopwatch is running */}
               {stopwatchRunning && (
@@ -412,24 +642,24 @@ export const PomodoroModule: React.FC = () => {
 
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                 <span className="text-[10px] font-semibold uppercase tracking-widest text-emerald-600 mb-1">
-                  Chronograph
+                  秒表
                 </span>
-                <span className="text-4xl sm:text-5xl font-bold font-mono-num tracking-tight text-zinc-900">
+                <span className="text-5xl sm:text-6xl font-bold font-mono-num tracking-tight text-zinc-900">
                   {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
                 </span>
                 <span className="text-xs font-medium text-zinc-400 mt-1 sm:mt-1.5 flex items-center gap-1.5">
                   {stopwatchRunning && (
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
                   )}
-                  {stopwatchRunning ? 'Stopwatch counting up' : 'Ready to focus'}
+                   {stopwatchRunning ? '秒表计时中' : '准备开始专注'}
                 </span>
               </div>
             </div>
           )}
 
-          {/* Modern Clock-App Quick Boosts (+1m / +5m) or Presets (15m / 25m / 45m / 60m) */}
-          {pomoMode === 'pomo' && (
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
+          {/* Quick boosts while running, or a single compact duration preset picker when idle */}
+          {pomoMode === 'pomo' && (pomoTimerRunning || pomoPhase === 'work') && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
               {pomoTimerRunning ? (
                 <>
                   <button
@@ -448,21 +678,25 @@ export const PomodoroModule: React.FC = () => {
                   </button>
                 </>
               ) : (
-                pomoPhase === 'work' &&
-                ([15, 25, 45, 60] as const).map((presetMin) => (
-                  <button
-                    key={presetMin}
-                    type="button"
-                    onClick={() => updatePreferences({ pomoDuration: presetMin })}
-                    className={`px-3 py-1 rounded-full text-xs font-mono-num font-semibold border transition-colors ${
-                      preferences.pomoDuration === presetMin
-                        ? 'bg-zinc-900 text-white border-zinc-900'
-                        : 'bg-zinc-50 text-zinc-600 border-zinc-200/90 hover:bg-zinc-100'
-                    }`}
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-500">
+                  专注时长
+                  <select
+                    aria-label="专注时长预设"
+                    value={preferences.pomoDuration}
+                    onChange={(event) =>
+                      updatePreferences({ pomoDuration: Number(event.target.value) })
+                    }
+                    className="h-8 rounded-lg border border-zinc-200/90 bg-white px-2.5 text-xs font-semibold text-zinc-700 focus:outline-none focus:border-zinc-900"
                   >
-                    {presetMin}m
-                  </button>
-                ))
+                    {Array.from(new Set([15, 25, 45, 60, preferences.pomoDuration]))
+                      .sort((a, b) => a - b)
+                      .map((presetMin) => (
+                        <option key={presetMin} value={presetMin}>
+                          {presetMin} 分钟
+                        </option>
+                      ))}
+                  </select>
+                </label>
               )}
             </div>
           )}
@@ -479,11 +713,11 @@ export const PomodoroModule: React.FC = () => {
             >
               {pomoRunning ? (
                 <>
-                  <Pause className="w-4 h-4 fill-current" /> Pause
+                  <Pause className="w-4 h-4 fill-current" /> 暂停
                 </>
               ) : (
                 <>
-                  <Play className="w-4 h-4 fill-current" /> Start Focus
+                  <Play className="w-4 h-4 fill-current" /> 开始专注
                 </>
               )}
             </button>
@@ -494,7 +728,7 @@ export const PomodoroModule: React.FC = () => {
                 onClick={handleRecordLap}
                 className="min-h-[44px] px-4 py-2.5 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 hover:bg-blue-100 text-xs font-semibold"
               >
-                Lap
+                计次
               </button>
             )}
 
@@ -503,7 +737,7 @@ export const PomodoroModule: React.FC = () => {
                 resetPomoTimer();
                 if (pomoMode === 'stopwatch') setStopwatchLaps([]);
               }}
-              title="Reset Timer"
+              title="重置计时"
               className="min-h-[44px] min-w-[44px] p-2.5 rounded-full border border-zinc-200/90 text-zinc-600 hover:bg-zinc-100 flex items-center justify-center"
             >
               <RotateCcw className="w-4 h-4" strokeWidth={1.75} />
@@ -515,10 +749,10 @@ export const PomodoroModule: React.FC = () => {
                 setSessionNote('');
                 if (pomoMode === 'stopwatch') setStopwatchLaps([]);
               }}
-              title="Finish & Log Focus Session Now"
+              title="立即结束并记录专注"
               className="min-h-[44px] px-4 py-2.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold flex items-center gap-1.5"
             >
-              <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} /> Finish & Log
+              <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} /> 结束并记录
             </button>
           </div>
 
@@ -526,9 +760,9 @@ export const PomodoroModule: React.FC = () => {
           {pomoMode === 'stopwatch' && stopwatchLaps.length > 0 && (
             <div className="w-full rounded-xl bg-zinc-50 border border-zinc-200/80 p-2.5 max-h-36 overflow-y-auto space-y-1">
               <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-zinc-400 px-1">
-                <span>Lap</span>
-                <span>Split</span>
-                <span>Total</span>
+                <span>计次</span>
+                <span>分段</span>
+                <span>总计</span>
               </div>
               {stopwatchLaps.map((lap) => (
                 <div
@@ -548,7 +782,7 @@ export const PomodoroModule: React.FC = () => {
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
                 <Headphones className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />
-                White Noise & Ambient Sound
+                白噪音与氛围音
               </span>
               <div className="flex items-center gap-1.5">
                 <Volume2 className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
@@ -559,13 +793,13 @@ export const PomodoroModule: React.FC = () => {
                   step={0.05}
                   value={whiteNoiseVolume}
                   onChange={(e) => setWhiteNoiseVolume(Number(e.target.value))}
-                  aria-label="White noise volume"
+                  aria-label="白噪音音量"
                   className="w-20 accent-zinc-900"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-1.5">
               {WHITE_NOISE_OPTIONS.map((opt) => {
                 const isSelected = activeWhiteNoise === opt.id;
                 return (
@@ -607,25 +841,25 @@ export const PomodoroModule: React.FC = () => {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-zinc-900 tracking-tight flex items-center gap-1.5">
-              <span>Focus Overview & Timeline</span>
-              <span className="text-[10px] font-medium text-zinc-400">(Last 7 Days)</span>
+              <span>专注概览与时间线</span>
+              <span className="text-[10px] font-medium text-zinc-400">（近 7 天）</span>
             </h2>
             <p className="text-xs text-zinc-400 font-mono-num mt-0.5">
-              Daily Goal: {todayFocusMinutes} / {preferences.dailyFocusMinutesGoal} mins
+              今日目标：{todayFocusMinutes} / {preferences.dailyFocusMinutesGoal} 分钟
             </p>
           </div>
           <button
             onClick={() => setShowManualModal(true)}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800"
           >
-            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} /> Add Record
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} /> 添加记录
           </button>
         </div>
 
         {/* Summary Metric Cards */}
         <div className="grid grid-cols-2 gap-3">
           <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80">
-            <div className="text-[11px] font-medium text-zinc-500">Today's Pomo</div>
+            <div className="text-[11px] font-medium text-zinc-500">今日番茄</div>
             <div className="text-xl font-bold font-mono-num text-zinc-900 mt-1">
               {todaySessions.length}{' '}
               <span className="text-xs font-normal text-zinc-400">
@@ -634,22 +868,92 @@ export const PomodoroModule: React.FC = () => {
             </div>
           </div>
           <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80">
-            <div className="text-[11px] font-medium text-zinc-500">Today's Focus</div>
+            <div className="text-[11px] font-medium text-zinc-500">今日专注</div>
             <div className="text-xl font-bold font-mono-num text-blue-600 mt-1">
-              {Math.floor(todayFocusMinutes / 60)}h {todayFocusMinutes % 60}m
+              {Math.floor(todayFocusMinutes / 60)} 小时 {todayFocusMinutes % 60} 分钟
             </div>
           </div>
           <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80">
-            <div className="text-[11px] font-medium text-zinc-500">7-Day Sessions</div>
+            <div className="text-[11px] font-medium text-zinc-500">近 7 天次数</div>
             <div className="text-xl font-bold font-mono-num text-zinc-900 mt-1">
               {recentSessions.length}
             </div>
           </div>
           <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80">
-            <div className="text-[11px] font-medium text-zinc-500">7-Day Focus Duration</div>
+            <div className="text-[11px] font-medium text-zinc-500">近 7 天专注时长</div>
             <div className="text-xl font-bold font-mono-num text-emerald-600 mt-1">
-              {Math.floor(totalFocusMinutes / 60)}h {totalFocusMinutes % 60}m
+              {Math.floor(totalFocusMinutes / 60)} 小时 {totalFocusMinutes % 60} 分钟
             </div>
+          </div>
+        </div>
+
+        {/* 7-day focus trend, stacked by timer type */}
+        <div
+          data-testid="pomodoro-week-chart"
+          role="img"
+          aria-label="近 7 天专注时长柱状图"
+          className="rounded-xl bg-zinc-50 border border-zinc-200/80 p-3.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[11px] font-medium text-zinc-500">近 7 天专注分布</div>
+            <div className="flex items-center gap-3 text-[10px] text-zinc-400">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                番茄钟
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                秒表
+              </span>
+            </div>
+          </div>
+          <div className="mt-3 flex h-24 items-end gap-2">
+            {focusWeek.map((day) => {
+              const totalPercent =
+                day.totalMinutes > 0
+                  ? Math.max(4, (day.totalMinutes / maxFocusMinutes) * 100)
+                  : 0;
+              const pomoPercent =
+                day.totalMinutes > 0 ? (day.pomoMinutes / day.totalMinutes) * 100 : 0;
+              return (
+                <div
+                  key={day.key}
+                  className="flex h-full flex-1 items-end justify-center"
+                  title={`${day.shortDate}：${day.totalMinutes} 分钟（番茄钟 ${day.pomoMinutes} 分钟 · 秒表 ${day.stopwatchMinutes} 分钟）`}
+                >
+                  <div
+                    className="flex w-full max-w-[26px] flex-col-reverse overflow-hidden rounded-t-[5px] bg-zinc-200/70"
+                    style={{ height: day.totalMinutes > 0 ? `${totalPercent}%` : '3px' }}
+                  >
+                    {day.pomoMinutes > 0 && (
+                      <div className="bg-blue-500/90" style={{ height: `${pomoPercent}%` }} />
+                    )}
+                    {day.stopwatchMinutes > 0 && (
+                      <div
+                        className="bg-emerald-500/85"
+                        style={{ height: `${100 - pomoPercent}%` }}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-1.5 flex gap-2">
+            {focusWeek.map((day) => (
+              <div key={day.key} className="flex-1 text-center">
+                <div
+                  className={`text-[10px] ${
+                    day.weekday === '今天'
+                      ? 'font-semibold text-zinc-800'
+                      : 'text-zinc-400'
+                  }`}
+                >
+                  {day.weekday}
+                </div>
+                <div className="text-[9px] font-mono-num text-zinc-400">{day.shortDate}</div>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -657,16 +961,16 @@ export const PomodoroModule: React.FC = () => {
         <div className="flex-1 flex flex-col min-h-0">
           <div className="flex items-center justify-between gap-2 mb-2">
             <h3 className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              Focus Record Log ({filteredSessions.length}/{recentSessions.length})
+              专注记录（{filteredSessions.length}/{recentSessions.length}）
             </h3>
             {recentSessions.length > 0 && (
               <button
                 type="button"
                 onClick={clearPomodoroSessions}
-                title="Clear all focus logs"
+                 title="清空所有专注记录"
                 className="text-[10px] font-semibold text-rose-600 hover:text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-50"
               >
-                Clear All
+                 全部清空
               </button>
             )}
           </div>
@@ -677,8 +981,8 @@ export const PomodoroModule: React.FC = () => {
               <div className="inline-flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70">
                 {(
                   [
-                    ['7days', 'Last 7 Days'],
-                    ['today', 'Today'],
+                     ['7days', '近 7 天'],
+                     ['today', '今天'],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -699,9 +1003,9 @@ export const PomodoroModule: React.FC = () => {
               <div className="inline-flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70">
                 {(
                   [
-                    ['all', 'All'],
-                    ['pomo', 'Pomo'],
-                    ['stopwatch', 'Stopwatch'],
+                     ['all', '全部'],
+                     ['pomo', '番茄钟'],
+                     ['stopwatch', '秒表'],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -726,7 +1030,7 @@ export const PomodoroModule: React.FC = () => {
                 type="text"
                 value={logSearchQuery}
                 onChange={(e) => setLogSearchQuery(e.target.value)}
-                placeholder="Filter focus logs by task or note..."
+                placeholder="按任务或备注筛选专注记录…"
                 className="flex-1 min-w-0 bg-transparent text-[11px] text-zinc-800 placeholder:text-zinc-400 focus:outline-none"
               />
             </div>
@@ -735,7 +1039,7 @@ export const PomodoroModule: React.FC = () => {
           <div className="space-y-2 overflow-y-auto flex-1 pr-1">
             {filteredSessions.length === 0 ? (
               <div className="text-center py-8 text-xs text-zinc-400">
-                No focus sessions match the active filter.
+                没有符合当前筛选条件的专注记录。
               </div>
             ) : (
               filteredSessions.map((sess) => (
@@ -749,13 +1053,13 @@ export const PomodoroModule: React.FC = () => {
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-xs font-mono-num font-bold text-zinc-900">
-                        +{sess.durationMinutes}m
+                        +{sess.durationMinutes} 分钟
                       </span>
                       <button
                         type="button"
                         onClick={() => deletePomodoroSession(sess.id)}
-                        title="Remove focus log"
-                        aria-label={`Delete focus log ${sess.taskTitle}`}
+                        title="删除专注记录"
+                        aria-label={`删除专注记录：${sess.taskTitle}`}
                         className="p-1 rounded hover:bg-rose-50 text-zinc-400 hover:text-rose-600"
                       >
                         <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -766,12 +1070,13 @@ export const PomodoroModule: React.FC = () => {
                   <div className="flex items-center justify-between text-[10px] font-mono-num text-zinc-400 pt-1">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" strokeWidth={1.75} />
-                      {sess.startTime.slice(0, 10)} ({sess.mode.toUpperCase()})
+                      {sess.startTime.slice(0, 10)}（{sess.mode === 'pomo' ? '番茄钟' : '秒表'}）
                     </span>
                     {sess.whiteNoiseUsed && (
                       <span className="inline-flex items-center gap-1">
                         <Headphones className="w-3 h-3" strokeWidth={1.75} />
-                        {sess.whiteNoiseUsed}
+                        {WHITE_NOISE_OPTIONS.find((opt) => opt.id === sess.whiteNoiseUsed)?.name ??
+                          sess.whiteNoiseUsed}
                       </span>
                     )}
                   </div>
@@ -793,7 +1098,7 @@ export const PomodoroModule: React.FC = () => {
             onSubmit={(e) => {
               e.preventDefault();
               logManualFocusSession(
-                manualTitle || 'Deep Focus Session',
+                manualTitle || '深度专注',
                 manualMinutes,
                 new Date().toISOString(),
                 manualNote
@@ -804,21 +1109,21 @@ export const PomodoroModule: React.FC = () => {
             }}
             className="surface-floating rounded-xl w-full max-w-sm p-5 space-y-3 animate-modal"
           >
-            <h3 className="text-sm font-semibold text-zinc-900">Add Manual Focus Record</h3>
+            <h3 className="text-sm font-semibold text-zinc-900">手动添加专注记录</h3>
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1">Task / Topic</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1">任务 / 主题</label>
               <input
                 type="text"
                 required
                 value={manualTitle}
                 onChange={(e) => setManualTitle(e.target.value)}
-                placeholder="What did you focus on?"
+                placeholder="你在专注什么？"
                 className="w-full px-3 py-2 text-xs rounded-lg border border-zinc-300 focus:outline-none focus:border-zinc-900"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-zinc-600 mb-1">
-                Duration (Minutes)
+                时长（分钟）
               </label>
               <input
                 type="number"
@@ -830,12 +1135,12 @@ export const PomodoroModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1">Focus Note</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1">专注备注</label>
               <input
                 type="text"
                 value={manualNote}
                 onChange={(e) => setManualNote(e.target.value)}
-                placeholder="Key accomplishments..."
+                placeholder="主要收获…"
                 className="w-full px-3 py-2 text-xs rounded-lg border border-zinc-300 focus:outline-none focus:border-zinc-900"
               />
             </div>
@@ -845,13 +1150,13 @@ export const PomodoroModule: React.FC = () => {
                 onClick={() => setShowManualModal(false)}
                 className="px-3 py-1.5 rounded-lg text-xs text-zinc-600 hover:bg-zinc-100"
               >
-                Cancel
+                取消
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800"
               >
-                Save Focus Record
+                保存专注记录
               </button>
             </div>
           </form>
@@ -866,13 +1171,13 @@ export const PomodoroModule: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="surface-floating rounded-xl w-full max-w-sm p-5 space-y-4 animate-modal"
+            className="surface-floating rounded-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4 animate-modal"
           >
-            <h3 className="text-sm font-semibold text-zinc-900">Pomodoro Timer Settings</h3>
+            <h3 className="text-sm font-semibold text-zinc-900">番茄钟设置</h3>
             <div className="grid grid-cols-3 gap-2">
               <div>
                 <label className="block text-[11px] font-medium text-zinc-600 mb-1">
-                  Focus (m)
+                  专注（分钟）
                 </label>
                 <input
                   type="number"
@@ -887,7 +1192,7 @@ export const PomodoroModule: React.FC = () => {
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-zinc-600 mb-1">
-                  Short Break
+                  短休息
                 </label>
                 <input
                   type="number"
@@ -902,7 +1207,7 @@ export const PomodoroModule: React.FC = () => {
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-zinc-600 mb-1">
-                  Long Break
+                  长休息
                 </label>
                 <input
                   type="number"
@@ -916,12 +1221,101 @@ export const PomodoroModule: React.FC = () => {
                 />
               </div>
             </div>
+            <div className="pt-4 border-t border-zinc-200/80 space-y-3">
+              <div>
+                <div className="text-xs font-semibold text-zinc-800">计时器背景</div>
+                <div className="text-[11px] text-zinc-500 mt-0.5">
+                  让计时区铺满整个空间。选择渐变，或者使用一张自己的图片。
+                </div>
+              </div>
+              <div className="grid grid-cols-5 gap-2">
+                <button
+                  type="button"
+                  onClick={() => applyPomoBackground(null)}
+                  aria-label="默认背景"
+                  aria-pressed={!pomoBackground}
+                  title="默认背景"
+                  className={`relative h-14 rounded-lg border overflow-hidden text-left ${
+                    !pomoBackground ? 'border-white ring-2 ring-blue-500' : 'border-zinc-200/80'
+                  }`}
+                  style={{
+                    backgroundImage: isDarkTheme ? DEFAULT_POMO_CANVAS_DARK : DEFAULT_POMO_CANVAS_LIGHT,
+                  }}
+                >
+                  {!pomoBackground && (
+                    <CheckCircle2 className="absolute right-1.5 top-1.5 w-4 h-4 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]" />
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 px-1.5 py-0.5 bg-black/35 text-[10px] font-medium text-white">
+                    默认
+                  </span>
+                </button>
+                {POMO_BACKGROUND_PRESETS.map((preset) => {
+                  const isSelected =
+                    pomoBackground?.kind === 'preset' && pomoBackground.presetId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyPomoBackground({ kind: 'preset', presetId: preset.id })}
+                      aria-label={`${preset.name}背景`}
+                      aria-pressed={isSelected}
+                      title={`${preset.name}背景`}
+                      className={`relative h-14 rounded-lg border overflow-hidden text-left ${
+                        isSelected ? 'border-white ring-2 ring-blue-500' : 'border-zinc-200/80'
+                      }`}
+                      style={{ backgroundImage: isDarkTheme ? preset.dark : preset.light }}
+                    >
+                      {isSelected && (
+                        <CheckCircle2 className="absolute right-1.5 top-1.5 w-4 h-4 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]" />
+                      )}
+                      <span className="absolute inset-x-0 bottom-0 px-1.5 py-0.5 bg-black/35 text-[10px] font-medium text-white truncate">
+                        {preset.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  className={`inline-flex items-center justify-center px-3 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer ${
+                    isPreparingPomoBackground ? 'opacity-60 cursor-wait' : ''
+                  }`}
+                >
+                  {isPreparingPomoBackground ? '处理图片中…' : '选择本地图片…'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePomoBackgroundUpload}
+                    disabled={isPreparingPomoBackground}
+                    aria-label="选择本地图片作为计时器背景"
+                    className="sr-only"
+                  />
+                </label>
+                {pomoBackground?.kind === 'image' && (
+                  <>
+                    <span className="text-[11px] text-zinc-500">当前使用自定义图片</span>
+                    <button
+                      type="button"
+                      onClick={() => applyPomoBackground(null)}
+                      className="text-[11px] font-medium text-zinc-500 hover:text-zinc-800"
+                    >
+                      清除图片
+                    </button>
+                  </>
+                )}
+              </div>
+              {pomoBackgroundError && (
+                <p className="text-[11px] text-rose-600" role="alert">
+                  {pomoBackgroundError}
+                </p>
+              )}
+            </div>
             <div className="flex justify-end">
               <button
                 onClick={() => setShowPomoSettings(false)}
                 className="px-4 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800"
               >
-                Done
+                完成
               </button>
             </div>
           </div>

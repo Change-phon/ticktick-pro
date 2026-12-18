@@ -128,22 +128,21 @@ export const UiIcon: React.FC<UiIconProps> = ({ name, className = 'w-4 h-4' }) =
 };
 
 export const HABIT_ICON_KEYS: { key: IconKey; label: string }[] = [
-  { key: 'flame', label: 'Flame' },
-  { key: 'droplets', label: 'Hydration' },
-  { key: 'brain', label: 'Deep Work' },
-  { key: 'book-open', label: 'Reading' },
-  { key: 'sparkles', label: 'Mindfulness' },
-  { key: 'leaf', label: 'Wellness' },
-  { key: 'zap', label: 'Energy' },
-  { key: 'heart', label: 'Health' },
+  { key: 'flame', label: '火焰' },
+  { key: 'droplets', label: '补水' },
+  { key: 'brain', label: '深度工作' },
+  { key: 'book-open', label: '阅读' },
+  { key: 'sparkles', label: '正念' },
+  { key: 'leaf', label: '养生' },
+  { key: 'zap', label: '活力' },
+  { key: 'heart', label: '健康' },
 ];
 
 export const COUNTDOWN_ICON_KEYS: { key: IconKey; label: string }[] = [
-  { key: 'rocket', label: 'Launch' },
-  { key: 'award', label: 'Milestone' },
-  { key: 'gift', label: 'Celebration' },
-  { key: 'trophy', label: 'Achievement' },
-  { key: 'calendar', label: 'Deadline' },
-  { key: 'briefcase', label: 'Release' },
+  { key: 'rocket', label: '发射' },
+  { key: 'award', label: '里程碑' },
+  { key: 'gift', label: '庆祝' },
+  { key: 'trophy', label: '成就' },
+  { key: 'calendar', label: '截止日' },
+  { key: 'briefcase', label: '发布' },
 ];
-

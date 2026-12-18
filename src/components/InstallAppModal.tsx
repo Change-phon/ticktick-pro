@@ -74,11 +74,11 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
 
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-md shadow-blue-500/25 flex items-center justify-center text-white p-2">
-              <img src="./app-icon.svg" alt="TickTick Pro" className="w-full h-full object-contain" />
+              <img src="./app-icon.svg" alt="Cayzify" className="w-full h-full object-contain" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <h3 className="text-base font-semibold text-zinc-900 tracking-tight">TickTick Pro</h3>
+                <h3 className="text-base font-semibold text-zinc-900 tracking-tight">Cayzify</h3>
                 <span className="text-[10px] font-semibold tracking-wide uppercase px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200/50">
                   Mobile App
                 </span>
@@ -97,7 +97,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <div className="text-xs">
                 <span className="font-semibold block mb-0.5">App is Installed & Active</span>
-                You are currently running TickTick Pro in standalone native app mode with offline storage and instant reminders.
+                You are currently running Cayzify in standalone native app mode with offline storage and instant reminders.
               </div>
             </div>
           ) : (
@@ -147,14 +147,14 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
                     </li>
                   </ol>
                   <p className="text-[11px] text-zinc-400">
-                    Once added, launch TickTick Pro from your home screen for the full app experience.
+                    Once added, launch Cayzify from your home screen for the full app experience.
                   </p>
                 </div>
               ) : (
                 /* Android & Desktop Chromium One-Click Install */
                 <div className="space-y-3">
                   <p className="text-xs text-zinc-600 leading-relaxed">
-                    Install TickTick Pro directly to your home screen or desktop application menu. No app store download needed.
+                    Install Cayzify directly to your home screen or desktop application menu. No app store download needed.
                   </p>
 
                   <button

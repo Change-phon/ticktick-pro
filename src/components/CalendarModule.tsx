@@ -104,10 +104,10 @@ export const CalendarModule: React.FC = () => {
           isAllDay: false,
           durationMinutes: targetTask.durationMinutes || 60,
         },
-        `Time-blocked onto ${dateStr} at ${hrStr}`
+        `已安排到 ${dateStr} ${hrStr}`
       );
       pushToast({
-        title: `Time-blocked for ${dateStr} at ${hrStr}`,
+        title: `已安排到 ${dateStr} ${hrStr}`,
         description: targetTask.title,
         kind: 'success',
       });
@@ -118,10 +118,10 @@ export const CalendarModule: React.FC = () => {
           dueDate: dateStr,
           startDate: dateStr,
         },
-        `Rescheduled to ${dateStr}`
+        `改期到 ${dateStr}`
       );
       pushToast({
-        title: `Rescheduled to ${dateStr}`,
+        title: `改期到 ${dateStr}`,
         description: targetTask.title,
         kind: 'success',
       });
@@ -184,13 +184,13 @@ export const CalendarModule: React.FC = () => {
   };
 
   const monthDays = useMemo(() => {
-    const start = startOfWeek(startOfMonth(cursorDate), { weekStartsOn: 0 });
-    const end = endOfWeek(endOfMonth(cursorDate), { weekStartsOn: 0 });
+    const start = startOfWeek(startOfMonth(cursorDate), { weekStartsOn: 1 });
+    const end = endOfWeek(endOfMonth(cursorDate), { weekStartsOn: 1 });
     return eachDayOfInterval({ start, end });
   }, [cursorDate]);
 
   const weekDays = useMemo(() => {
-    const start = startOfWeek(cursorDate, { weekStartsOn: 0 });
+    const start = startOfWeek(cursorDate, { weekStartsOn: 1 });
     return Array.from({ length: 7 }, (_, i) => addDays(start, i));
   }, [cursorDate]);
 
@@ -244,31 +244,25 @@ export const CalendarModule: React.FC = () => {
 
   const headerDateLabel = useMemo(() => {
     if (subView === 'month') {
-      return format(cursorDate, 'MMMM yyyy');
+      return format(cursorDate, 'yyyy年M月');
     }
     if (subView === 'week') {
-      const start = startOfWeek(cursorDate);
-      const end = endOfWeek(cursorDate);
-      if (format(start, 'yyyy') !== format(end, 'yyyy')) {
-        return `${format(start, 'MMM d, yyyy')} – ${format(end, 'MMM d, yyyy')}`;
-      }
-      if (format(start, 'MMM') !== format(end, 'MMM')) {
-        return `${format(start, 'MMM d')} – ${format(end, 'MMM d, yyyy')}`;
-      }
-      return `${format(start, 'MMMM d')} – ${format(end, 'd, yyyy')}`;
+      const start = startOfWeek(cursorDate, { weekStartsOn: 1 });
+      const end = endOfWeek(cursorDate, { weekStartsOn: 1 });
+      return `${format(start, 'yyyy年M月d日')} – ${format(end, 'yyyy年M月d日')}`;
     }
     if (subView === 'multiday') {
       const end = addDays(cursorDate, 2);
-      return `${format(cursorDate, 'MMM d')} – ${format(end, 'MMM d, yyyy')}`;
+      return `${format(cursorDate, 'yyyy年M月d日')} – ${format(end, 'yyyy年M月d日')}`;
     }
     if (subView === 'day') {
-      return format(cursorDate, 'EEEE, MMMM d, yyyy');
+      return format(cursorDate, 'yyyy年M月d日 EEEE');
     }
     if (subView === 'agenda') {
       const end = addDays(cursorDate, 6);
-      return `${format(cursorDate, 'MMM d')} – ${format(end, 'MMM d, yyyy')}`;
+      return `${format(cursorDate, 'yyyy年M月d日')} – ${format(end, 'yyyy年M月d日')}`;
     }
-    return format(cursorDate, 'MMMM yyyy');
+    return format(cursorDate, 'yyyy年M月');
   }, [cursorDate, subView]);
 
   return (
@@ -288,7 +282,7 @@ export const CalendarModule: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleNavigate(-1)}
-                aria-label="Previous period"
+                aria-label="上一时间段"
                 className="p-1 rounded-md hover:bg-white text-zinc-600 transition-colors"
               >
                 <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -296,7 +290,7 @@ export const CalendarModule: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleNavigate(1)}
-                aria-label="Next period"
+                aria-label="下一时间段"
                 className="p-1 rounded-md hover:bg-white text-zinc-600 transition-colors"
               >
                 <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -309,11 +303,11 @@ export const CalendarModule: React.FC = () => {
             <div className="inline-flex bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70 shrink-0">
               {(
                 [
-                  ['multiday', '3-Day'],
-                  ['day', 'Day'],
-                  ['week', 'Week'],
-                  ['month', 'Month'],
-                  ['agenda', 'Agenda'],
+                   ['multiday', '三日'],
+                   ['day', '日'],
+                   ['week', '周'],
+                   ['month', '月'],
+                   ['agenda', '日程'],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -333,11 +327,11 @@ export const CalendarModule: React.FC = () => {
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={() => setShowSubModal(true)}
-                title="Sync External Calendars"
+                title="同步外部日历"
                 className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200/80 hover:bg-zinc-50 text-zinc-700 font-mono-num"
               >
                 <Globe className="w-3.5 h-3.5 text-zinc-600" strokeWidth={1.75} />
-                <span className="hidden lg:inline">Sync ({calendarSubscriptions.length})</span>
+                <span className="hidden lg:inline">同步（{calendarSubscriptions.length}）</span>
               </button>
 
               <button
@@ -348,7 +342,7 @@ export const CalendarModule: React.FC = () => {
                     : 'border-zinc-200/80 text-zinc-600 hover:bg-zinc-50'
                 }`}
               >
-                Arrange ({unscheduledTasks.length})
+                安排（{unscheduledTasks.length}）
               </button>
             </div>
           </div>
@@ -364,7 +358,7 @@ export const CalendarModule: React.FC = () => {
             {subView === 'month' && (
               <div className="flex flex-col h-full min-h-[620px]">
                 <div className="grid grid-cols-7 border-b border-zinc-200/80 bg-zinc-50/80 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                  {['一', '二', '三', '四', '五', '六', '日'].map((d) => (
                     <div key={d} className="py-2 text-center border-r border-zinc-100">
                       {d}
                     </div>
@@ -461,7 +455,7 @@ export const CalendarModule: React.FC = () => {
                                   e.stopPropagation();
                                   setExpandedDayDate(dateStr);
                                 }}
-                                title={`View all ${combinedItems.length} items on ${format(day, 'MMM d')}`}
+                                title={`查看 ${format(day, 'M月d日')} 的全部 ${combinedItems.length} 项`}
                                 className="inline-flex items-center px-1 sm:px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-mono-num font-semibold text-zinc-500 bg-zinc-100/80 sm:bg-transparent sm:text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 transition-colors"
                               >
                                 {combinedItems.length}
@@ -469,7 +463,7 @@ export const CalendarModule: React.FC = () => {
                             )}
                             <button
                               type="button"
-                              aria-label={`Quick add on ${dateStr}`}
+                              aria-label={`在 ${dateStr} 快速添加`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setQuickCellDate(dateStr);
@@ -594,7 +588,7 @@ export const CalendarModule: React.FC = () => {
                               }}
                               className="h-[20px] px-1.5 rounded-[4px] bg-zinc-100/60 hover:bg-zinc-200/80 text-[10px] font-mono-num font-semibold text-zinc-500 hover:text-zinc-900 flex items-center justify-between transition-colors mt-auto"
                             >
-                              <span>+{hiddenItems.length} more</span>
+                              <span>+{hiddenItems.length} 项</span>
                               <span className="flex items-center gap-0.5">
                                 {hiddenItems.slice(0, 4).map((hi, idx) => {
                                   const c =
@@ -654,7 +648,7 @@ export const CalendarModule: React.FC = () => {
                         className="grid border-b border-zinc-200/80 bg-zinc-50/95 backdrop-blur-xs sticky top-0 z-10"
                       >
                         <div className="p-1.5 text-[9px] sm:text-[10px] font-semibold text-zinc-400 border-r border-zinc-200/80 flex items-end justify-center">
-                          All-Day
+                          全天
                         </div>
                         {cols.map((d) => {
                           const dStr = format(d, 'yyyy-MM-dd');
@@ -679,7 +673,7 @@ export const CalendarModule: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => setExpandedDayDate(dStr)}
-                                  title={`View schedule for ${format(d, 'EEEE, MMM d')}`}
+                                  title={`查看 ${format(d, 'M月d日 EEEE')} 的日程`}
                                   className="flex items-center gap-1.5 min-w-0 hover:opacity-80 transition-opacity cursor-pointer"
                                 >
                                   <span className="text-[11px] font-medium text-zinc-500">
@@ -699,10 +693,10 @@ export const CalendarModule: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => setExpandedDayDate(dStr)}
-                                    title={`View all ${dayAllTasks.length} tasks on ${format(d, 'MMM d')}`}
+                                    title={`查看 ${format(d, 'M月d日')} 的全部 ${dayAllTasks.length} 项任务`}
                                     className="text-[10px] font-mono-num text-zinc-400 hover:text-zinc-800 px-1 py-0.5 rounded hover:bg-zinc-200/60 transition-colors"
                                   >
-                                    {dayAllTasks.length}d
+                                    {dayAllTasks.length} 项
                                   </button>
                                 )}
                               </div>
@@ -743,7 +737,7 @@ export const CalendarModule: React.FC = () => {
                                       onClick={() => setExpandedDayDate(dStr)}
                                       className="w-full h-[19px] px-1.5 rounded-[4px] bg-zinc-200/60 hover:bg-zinc-200 text-[10px] font-mono-num font-semibold text-zinc-600 hover:text-zinc-900 text-left transition-colors"
                                     >
-                                      +{hiddenAllDayCount} more all-day
+                                      +{hiddenAllDayCount} 项全天
                                     </button>
                                   )}
                                 </div>
@@ -867,7 +861,7 @@ export const CalendarModule: React.FC = () => {
                                             {t.startTime}
                                             {t.endTime ? ` – ${t.endTime}` : ''}
                                           </span>
-                                          {t.durationMinutes && <span>{t.durationMinutes}m</span>}
+                                          {t.durationMinutes && <span>{t.durationMinutes} 分钟</span>}
                                         </div>
                                         <div className="truncate font-semibold flex items-center justify-between gap-1">
                                           <span className="truncate">{t.title}</span>
@@ -888,7 +882,7 @@ export const CalendarModule: React.FC = () => {
                                       }}
                                       className="w-full h-[19px] px-1.5 rounded-[4px] bg-zinc-100 hover:bg-zinc-200 text-[10px] font-mono-num font-semibold text-zinc-600 text-left"
                                     >
-                                      +{hiddenSlotCount} more in this hour
+                                      +{hiddenSlotCount} 项
                                     </button>
                                   )}
                                 </div>
@@ -919,15 +913,15 @@ export const CalendarModule: React.FC = () => {
                     >
                       <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
                         <span className="text-xs font-semibold text-zinc-900">
-                          {format(day, 'EEEE, MMMM d')}
+                          {format(day, 'M月d日 EEEE')}
                         </span>
                         <span className="text-[11px] font-mono-num text-zinc-400">
-                          {dayTasks.length + dayEvents.length} items
+                          {dayTasks.length + dayEvents.length} 项
                         </span>
                       </div>
 
                       {dayTasks.length === 0 && dayEvents.length === 0 ? (
-                        <p className="text-xs text-zinc-400">No scheduled items</p>
+                        <p className="text-xs text-zinc-400">暂无安排</p>
                       ) : (
                         <div className="space-y-1.5">
                           {dayEvents.map((ev) => (
@@ -959,7 +953,7 @@ export const CalendarModule: React.FC = () => {
                                     disabled={Boolean(t.recurrenceRule) && t.dueDate !== dStr}
                                     title={
                                       Boolean(t.recurrenceRule) && t.dueDate !== dStr
-                                        ? 'Future occurrence'
+                                        ? '未来的重复事项'
                                         : undefined
                                     }
                                     onChange={(e) => {
@@ -974,7 +968,7 @@ export const CalendarModule: React.FC = () => {
                                 </div>
                                 <span className="font-mono-num text-[11px] text-zinc-500 flex items-center gap-1">
                                   <Clock className="w-3 h-3" strokeWidth={1.75} />
-                                  {t.startTime || 'All-Day'}
+                                  {t.startTime || '全天'}
                                 </span>
                               </div>
                             ))}
@@ -984,7 +978,7 @@ export const CalendarModule: React.FC = () => {
                               <div className="flex items-center gap-1 text-[11px] font-semibold text-zinc-400 px-1">
                                 <ChevronDown className="w-3 h-3" />
                                 <span>
-                                  Completed{' '}
+                                  已完成{' '}
                                   {dayTasks.filter((t) => t.status === 'completed').length}
                                 </span>
                               </div>
@@ -1015,7 +1009,7 @@ export const CalendarModule: React.FC = () => {
                                     </div>
                                     <span className="font-mono-num text-[11px] text-zinc-400 flex items-center gap-1">
                                       <Clock className="w-3 h-3" strokeWidth={1.75} />
-                                      {t.startTime || 'All-Day'}
+                                      {t.startTime || '全天'}
                                     </span>
                                   </div>
                                 ))}
@@ -1042,11 +1036,11 @@ export const CalendarModule: React.FC = () => {
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-zinc-600" strokeWidth={1.75} />
-                    Arrange Tasks
+                    安排任务
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-mono-num text-zinc-400">
-                      {unscheduledTasks.length} undated
+                      {unscheduledTasks.length} 项未排期
                     </span>
                     <button
                       onClick={() => setShowUnscheduledDrawer(false)}
@@ -1057,7 +1051,7 @@ export const CalendarModule: React.FC = () => {
                   </div>
                 </div>
                 <p className="text-[11px] text-zinc-500 mb-3">
-                  Drag any undated task onto a calendar day or hour slot, or click to schedule.
+                  把未排期的任务拖到日历的日期或小时上，也可以点击直接安排。
                 </p>
                 <div className="space-y-2 overflow-y-auto flex-1">
                   {unscheduledTasks.map((t) => (
@@ -1079,12 +1073,12 @@ export const CalendarModule: React.FC = () => {
                               startTime: '10:00',
                               durationMinutes: 60,
                             },
-                            `Time-blocked onto ${format(cursorDate, 'MMM d')} at 10:00`
+                            `已安排到 ${format(cursorDate, 'M月d日')} 10:00`
                           )
                         }
                         className="w-full py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-semibold font-mono-num"
                       >
-                        + Schedule on {format(cursorDate, 'MMM d')}
+                        + 安排到 {format(cursorDate, 'M月d日')}
                       </button>
                     </div>
                   ))}
@@ -1106,7 +1100,7 @@ export const CalendarModule: React.FC = () => {
         >
           <div
             role="dialog"
-            aria-label="Day Schedule Overview"
+            aria-label="当日日程概览"
             onClick={(e) => e.stopPropagation()}
             className="bg-white border border-zinc-200/90 rounded-xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[80dvh] animate-modal"
           >
@@ -1124,17 +1118,17 @@ export const CalendarModule: React.FC = () => {
                   <div className="px-4 py-3 border-b border-zinc-200/80 flex items-center justify-between bg-zinc-50/60">
                     <div>
                       <h3 className="text-sm font-semibold text-zinc-900 tracking-tight">
-                        {format(dayObj, 'EEEE, MMMM d, yyyy')}
+                        {format(dayObj, 'yyyy年M月d日 EEEE')}
                       </h3>
                       <p className="text-[11px] font-mono-num text-zinc-500 mt-0.5">
-                        {dayTasks.length} {dayTasks.length === 1 ? 'task' : 'tasks'}
-                        {dayEvents.length > 0 ? ` · ${dayEvents.length} events` : ''}
-                        {completedCount > 0 ? ` · ${completedCount} completed` : ''}
+                        {dayTasks.length} 项任务
+                        {dayEvents.length > 0 ? ` · ${dayEvents.length} 个日程` : ''}
+                        {completedCount > 0 ? ` · ${completedCount} 项已完成` : ''}
                       </p>
                     </div>
                     <button
                       type="button"
-                      aria-label="Close day overview"
+                      aria-label="关闭当日概览"
                       onClick={() => setExpandedDayDate(null)}
                       className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200/60 transition-colors"
                     >
@@ -1162,7 +1156,7 @@ export const CalendarModule: React.FC = () => {
 
                     {dayTasks.length === 0 && dayEvents.length === 0 ? (
                       <div className="py-8 text-center text-xs text-zinc-400">
-                        No tasks scheduled for this date.
+                        这一天暂无安排。
                       </div>
                     ) : (
                       dayTasks.map((t) => {
@@ -1192,7 +1186,7 @@ export const CalendarModule: React.FC = () => {
                                 disabled={Boolean(t.recurrenceRule) && t.dueDate !== expandedDayDate}
                                 title={
                                   Boolean(t.recurrenceRule) && t.dueDate !== expandedDayDate
-                                    ? 'Future occurrence'
+                                    ? '未来的重复事项'
                                     : undefined
                                 }
                                 onClick={(e) => e.stopPropagation()}
@@ -1215,7 +1209,7 @@ export const CalendarModule: React.FC = () => {
                             </div>
 
                             <span className="font-mono-num text-[11px] text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded shrink-0">
-                              {t.startTime || 'All-Day'}
+                              {t.startTime || '全天'}
                             </span>
                           </div>
                         );
@@ -1232,14 +1226,14 @@ export const CalendarModule: React.FC = () => {
                       type="text"
                       value={expandedDayNewTitle}
                       onChange={(e) => setExpandedDayNewTitle(e.target.value)}
-                      placeholder={`+ Add task on ${format(dayObj, 'MMM d')}...`}
+                      placeholder={`+ 在 ${format(dayObj, 'M月d日')} 添加任务…`}
                       className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 bg-white focus:outline-none focus:border-zinc-900"
                     />
                     <button
                       type="submit"
                       className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shrink-0"
                     >
-                      Add
+                      添加
                     </button>
                   </form>
                 </>
@@ -1264,8 +1258,8 @@ export const CalendarModule: React.FC = () => {
             className="surface-floating rounded-xl w-full max-w-sm p-5 space-y-3 animate-modal"
           >
             <h3 className="text-sm font-semibold text-zinc-900">
-              Schedule Task on {format(parseISO(quickCellDate), 'EEEE, MMM d')}
-              {quickCellTime ? ` at ${quickCellTime}` : ''}
+              在 {format(parseISO(quickCellDate), 'M月d日 EEEE')}
+              {quickCellTime ? ` ${quickCellTime}` : ''} 安排任务
             </h3>
             <input
               type="text"
@@ -1273,11 +1267,11 @@ export const CalendarModule: React.FC = () => {
               required
               value={quickCellTitle}
               onChange={(e) => setQuickCellTitle(e.target.value)}
-              placeholder="Task title..."
+              placeholder="任务名称…"
               className="w-full px-3 py-2.5 text-sm sm:text-xs rounded-lg border border-zinc-300 focus:outline-none focus:border-zinc-900"
             />
             <div className="flex items-center justify-between gap-2">
-              <label className="text-[11px] font-medium text-zinc-500">Time (optional)</label>
+              <label className="text-[11px] font-medium text-zinc-500">时间（可选）</label>
               <input
                 type="time"
                 value={quickCellTime || ''}
@@ -1291,13 +1285,13 @@ export const CalendarModule: React.FC = () => {
                 onClick={() => setQuickCellDate(null)}
                 className="px-3 py-1.5 rounded-lg text-xs text-zinc-600 hover:bg-zinc-100"
               >
-                Cancel
+                取消
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800"
               >
-                Add to Calendar
+                添加到日历
               </button>
             </div>
           </form>
@@ -1312,46 +1306,52 @@ export const CalendarModule: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="surface-floating rounded-xl w-full max-w-md p-5 space-y-4 animate-modal"
+            className="surface-floating rounded-2xl w-full max-w-md p-5 sm:p-6 space-y-5 animate-modal"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-zinc-900 flex items-center gap-2">
                 <Globe className="w-4 h-4 text-zinc-700" strokeWidth={1.75} />
-                External Calendar Subscriptions
+                外部日历订阅
               </h3>
               <button
                 onClick={() => setShowSubModal(false)}
+                title="关闭外部日历订阅"
+                aria-label="关闭外部日历订阅"
                 className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {calendarSubscriptions.map((sub) => (
                 <div
                   key={sub.id}
-                  className="flex items-center justify-between p-2.5 rounded-lg bg-zinc-50 border border-zinc-200/80"
+                  className="flex items-center gap-3 p-3 rounded-xl bg-zinc-50 border border-zinc-200/80"
                 >
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-zinc-800 flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-zinc-800 flex items-center gap-2 min-w-0">
                       <span
-                        className="w-2 h-2 rounded-full"
+                        className="w-2 h-2 rounded-full shrink-0"
                         style={{ backgroundColor: sub.color }}
                       />
-                      {sub.name}
+                      <span className="truncate">{sub.name}</span>
                     </div>
-                    <div className="text-[10px] font-mono text-zinc-400 truncate">{sub.url}</div>
+                    <div className="text-[10px] font-mono text-zinc-400 truncate mt-0.5" title={sub.url}>
+                      {sub.url}
+                    </div>
                   </div>
                   <button
                     onClick={() => toggleCalendarSubscription(sub.id)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${
+                    aria-pressed={sub.enabled}
+                    title={sub.enabled ? '点击暂停此订阅' : '点击恢复此订阅'}
+                    className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold ${
                       sub.enabled
                         ? 'bg-emerald-50 border border-emerald-200/80 text-emerald-700'
                         : 'bg-zinc-200 text-zinc-600'
                     }`}
                   >
-                    {sub.enabled ? 'Synced' : 'Paused'}
+                    {sub.enabled ? '已同步' : '已暂停'}
                   </button>
                 </div>
               ))}
@@ -1366,29 +1366,29 @@ export const CalendarModule: React.FC = () => {
                   setSubUrl('');
                 }
               }}
-              className="space-y-2.5 pt-2 border-t border-zinc-200/80"
+              className="space-y-3 pt-3 border-t border-zinc-200/80"
             >
               <div className="text-xs font-semibold text-zinc-700">
-                Subscribe via ICS / Webcal URL
+                通过 ICS / Webcal 链接订阅
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] gap-2">
                 <input
                   type="text"
                   required
                   value={subName}
                   onChange={(e) => setSubName(e.target.value)}
-                  placeholder="Calendar Name (e.g. Outlook)"
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-300"
+                  placeholder="日历名称（例如 Outlook）"
+                  className="min-w-0 px-3 py-2 text-xs rounded-lg border border-zinc-300 bg-white"
                 />
                 <select
                   value={subProvider}
                   onChange={(e) => setSubProvider(e.target.value as typeof subProvider)}
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-300 bg-white"
+                  className="min-w-0 px-3 py-2 text-xs rounded-lg border border-zinc-300 bg-white"
                 >
-                  <option value="google">Google Calendar</option>
-                  <option value="outlook">Outlook Calendar</option>
+                  <option value="google">Google 日历</option>
+                  <option value="outlook">Outlook 日历</option>
                   <option value="apple">Apple iCloud</option>
-                  <option value="ics">Custom ICS Feed</option>
+                  <option value="ics">自定义 ICS 订阅</option>
                 </select>
               </div>
               <input
@@ -1396,14 +1396,14 @@ export const CalendarModule: React.FC = () => {
                 required
                 value={subUrl}
                 onChange={(e) => setSubUrl(e.target.value)}
-                placeholder="webcal:// or https://.../basic.ics"
-                className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-zinc-300 font-mono"
+                placeholder="webcal:// 或 https://.../basic.ics"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-zinc-300 bg-white font-mono"
               />
               <button
                 type="submit"
-                className="w-full py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
               >
-                <Check className="w-3.5 h-3.5" strokeWidth={2} /> Connect Calendar Feed
+                <Check className="w-3.5 h-3.5" strokeWidth={2} /> 连接日历订阅
               </button>
             </form>
           </div>

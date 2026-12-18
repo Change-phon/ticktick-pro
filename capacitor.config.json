@@ -1,6 +1,6 @@
 {
   "appId": "com.ticktickpro.app",
-  "appName": "TickTick Pro",
+  "appName": "Cayzify",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

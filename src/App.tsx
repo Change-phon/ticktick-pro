@@ -36,13 +36,6 @@ const CommandPaletteModal = lazy(() =>
 const ActiveReminderModal = lazy(() =>
   import('./components/ActiveReminderModal').then((m) => ({ default: m.ActiveReminderModal }))
 );
-const InstallAppModal = lazy(() =>
-  import('./components/InstallAppModal').then((m) => ({ default: m.InstallAppModal }))
-);
-const DatabaseSetupPromptModal = lazy(() =>
-  import('./components/DatabaseSetupPromptModal').then((m) => ({ default: m.DatabaseSetupPromptModal }))
-);
-
 const ModuleLoadingFallback: React.FC = () => (
   <div className="flex-1 flex flex-col items-center justify-center p-8 bg-zinc-50/80 select-none animate-pulse">
     <div className="w-10 h-10 rounded-2xl bg-zinc-200/80 mb-3" />
@@ -263,7 +256,7 @@ const MainShell: React.FC = () => {
               handleGoBack();
             }
           }}
-          title={activeModule === 'tasks' ? 'Swipe right to open navigation' : 'Swipe right to go back'}
+          title={activeModule === 'tasks' ? '向右滑动打开导航' : '向右滑动返回'}
           className="md:hidden fixed left-0 top-1/2 -translate-y-1/2 z-20 w-2 h-14 flex items-center justify-start group cursor-pointer"
         >
           <span className="w-1 h-10 rounded-r-full bg-zinc-300/60 group-hover:bg-blue-500/70 group-active:scale-y-110 transition-all" />
@@ -284,7 +277,7 @@ const MainShell: React.FC = () => {
         )}
 
         {activeModule === 'calendar' && (
-          <ErrorBoundary moduleName="Calendar" onReset={() => setActiveModule('tasks')}>
+          <ErrorBoundary moduleName="日历" onReset={() => setActiveModule('tasks')}>
             <Suspense fallback={<ModuleLoadingFallback />}>
               <CalendarModule />
             </Suspense>
@@ -292,7 +285,7 @@ const MainShell: React.FC = () => {
         )}
 
         {activeModule === 'pomodoro' && (
-          <ErrorBoundary moduleName="Pomodoro & Focus" onReset={() => setActiveModule('tasks')}>
+          <ErrorBoundary moduleName="番茄钟与专注" onReset={() => setActiveModule('tasks')}>
             <Suspense fallback={<ModuleLoadingFallback />}>
               <PomodoroModule />
             </Suspense>
@@ -300,7 +293,7 @@ const MainShell: React.FC = () => {
         )}
 
         {activeModule === 'habits' && (
-          <ErrorBoundary moduleName="Habit Tracker" onReset={() => setActiveModule('tasks')}>
+          <ErrorBoundary moduleName="习惯打卡" onReset={() => setActiveModule('tasks')}>
             <Suspense fallback={<ModuleLoadingFallback />}>
               <HabitTrackerModule />
             </Suspense>
@@ -308,7 +301,7 @@ const MainShell: React.FC = () => {
         )}
 
         {activeModule === 'matrix' && (
-          <ErrorBoundary moduleName="Eisenhower Matrix" onReset={() => setActiveModule('tasks')}>
+          <ErrorBoundary moduleName="艾森豪威尔矩阵" onReset={() => setActiveModule('tasks')}>
             <Suspense fallback={<ModuleLoadingFallback />}>
               <EisenhowerMatrixModule />
             </Suspense>
@@ -316,7 +309,7 @@ const MainShell: React.FC = () => {
         )}
 
         {(activeModule === 'countdown' || activeModule === 'templates') && (
-          <ErrorBoundary moduleName="Countdown & Templates" onReset={() => setActiveModule('tasks')}>
+          <ErrorBoundary moduleName="倒数日与模板" onReset={() => setActiveModule('tasks')}>
             <Suspense fallback={<ModuleLoadingFallback />}>
               <CountdownModule />
             </Suspense>
@@ -324,7 +317,7 @@ const MainShell: React.FC = () => {
         )}
 
         {activeModule === 'statistics' && (
-          <ErrorBoundary moduleName="Statistics & Analytics" onReset={() => setActiveModule('tasks')}>
+          <ErrorBoundary moduleName="统计与分析" onReset={() => setActiveModule('tasks')}>
             <Suspense fallback={<ModuleLoadingFallback />}>
               <StatisticsModule />
             </Suspense>
@@ -339,11 +332,6 @@ const MainShell: React.FC = () => {
         <CommandPaletteModal />
         <SettingsAndSupabaseModal />
         <ActiveReminderModal />
-        <InstallAppModal
-          isOpen={isInstallModalOpen}
-          onClose={() => setIsInstallModalOpen(false)}
-        />
-        <DatabaseSetupPromptModal />
       </Suspense>
 
       <SonnerToaster toasts={toasts} onDismiss={dismissToast} />
@@ -353,7 +341,7 @@ const MainShell: React.FC = () => {
 
 export function App() {
   return (
-    <ErrorBoundary moduleName="TickTick Pro">
+    <ErrorBoundary moduleName="Cayzify">
       <AppProvider>
         <MainShell />
       </AppProvider>

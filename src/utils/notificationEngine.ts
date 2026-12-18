@@ -61,10 +61,10 @@ export async function checkNotificationDiagnostic(): Promise<NotificationDiagnos
       serviceWorkerActive: false,
       reason:
         nativePerm === 'granted'
-          ? 'Native Android notifications are active for Tasks, Pomodoro Timer & Stopwatch.'
+          ? 'Android 原生通知已开启，可用于任务、番茄钟和秒表提醒。'
           : nativePerm === 'denied'
-            ? 'Android notifications are blocked. Enable them in Android Settings → Apps → TickTick Pro.'
-            : 'Tap Allow Notifications to enable native Android alerts for Tasks, Timer & Stopwatch.',
+            ? 'Android 通知已被禁用，请在系统设置 → 应用 → Cayzify 中开启。'
+            : '请点击“允许通知”，以开启任务、计时器与秒表的 Android 原生提醒。',
     };
   }
 
@@ -88,16 +88,16 @@ export async function checkNotificationDiagnostic(): Promise<NotificationDiagnos
   let reason = '';
   if (!supported) {
     if (isIOS && !isStandalone) {
-      reason = 'On iPhone, Apple disables notifications in Safari browser tabs. You must tap Share ➔ Add to Home Screen and launch the app from your home screen.';
+      reason = 'iPhone 的 Safari 浏览器标签页不支持通知。请点击“分享” ➔ “添加到主屏幕”，然后从主屏幕打开应用。';
     } else {
-      reason = 'Notification API is not supported on this browser or webview.';
+      reason = '当前浏览器或 WebView 不支持通知功能。';
     }
   } else if (permission === 'denied') {
-    reason = 'Notifications are blocked in your browser or phone site permissions. Tap the lock icon in the URL bar to allow.';
+    reason = '通知已被浏览器或系统权限拦截，请点击地址栏的锁形图标并允许通知。';
   } else if (permission === 'default') {
-    reason = 'Notification permission has not been requested yet.';
+    reason = '尚未请求通知权限。';
   } else {
-    reason = 'Notifications are granted and active.';
+    reason = '通知权限已授予并生效。';
   }
 
   return {
@@ -122,7 +122,7 @@ export async function requestDeviceNotificationPermission(): Promise<{
   }
 
   if (typeof window === 'undefined') {
-    return { granted: false, status: 'denied', message: 'Window is not defined' };
+    return { granted: false, status: 'denied', message: '窗口尚未初始化' };
   }
 
   const isIOS = isIOSDevice();
@@ -133,13 +133,13 @@ export async function requestDeviceNotificationPermission(): Promise<{
       return {
         granted: false,
         status: 'denied',
-        message: 'On iPhone, Apple requires you to Add to Home Screen first. Open Safari ➔ Share ➔ Add to Home Screen.',
+        message: '在 iPhone 上，需要先添加到主屏幕：打开 Safari ➔ 分享 ➔ 添加到主屏幕。',
       };
     }
     return {
       granted: false,
       status: 'denied',
-      message: 'Notifications are not supported in this browser.',
+      message: '当前浏览器不支持通知。',
     };
   }
 
@@ -149,25 +149,25 @@ export async function requestDeviceNotificationPermission(): Promise<{
       return {
         granted: true,
         status,
-        message: 'Notifications successfully allowed! You will now receive task alerts.',
+        message: '通知权限已开启，你会收到任务提醒。',
       };
     } else if (status === 'denied') {
       return {
         granted: false,
         status,
-        message: 'Notifications were blocked. Tap the lock/tune icon near your address bar to set Notifications to "Allow".',
+        message: '通知已被拦截，请点击地址栏附近的锁形/设置图标，把“通知”设为“允许”。',
       };
     }
     return {
       granted: false,
       status,
-      message: 'Notification permission dismissed.',
+      message: '已关闭通知授权请求。',
     };
   } catch (err) {
     return {
       granted: false,
       status: 'denied',
-      message: `Permission request failed: ${String(err)}`,
+      message: `请求权限失败：${String(err)}`,
     };
   }
 }
@@ -203,7 +203,7 @@ export async function sendDeviceNotification(
       return {
         success: true,
         method: 'capacitor-local-notifications',
-        message: 'Native Android notification displayed.',
+        message: '已发送 Android 原生通知。',
       };
     }
   }
@@ -230,7 +230,7 @@ export async function sendDeviceNotification(
           return {
             success: true,
             method: 'service-worker',
-            message: 'Native notification displayed via Service Worker.',
+            message: '已通过 Service Worker 发送系统通知。',
           };
         }
       } catch (err) {
@@ -244,7 +244,7 @@ export async function sendDeviceNotification(
       return {
         success: true,
         method: 'window-notification',
-        message: 'Native notification displayed via Window Notification.',
+        message: '已通过系统通知 API 发送通知。',
       };
     } catch (err) {
       console.warn('[NotificationEngine] Window Notification failed:', err);
@@ -255,6 +255,6 @@ export async function sendDeviceNotification(
   return {
     success: false,
     method: 'none',
-    message: diag.reason || 'Could not display system notification.',
+    message: diag.reason || '无法显示系统通知。',
   };
 }

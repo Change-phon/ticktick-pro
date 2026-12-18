@@ -5,7 +5,6 @@ import {
   Check,
   Cloud,
   Crown,
-  Database,
   Download,
   DownloadCloud,
   Info,
@@ -13,7 +12,6 @@ import {
   Palette,
   RefreshCw,
   Settings,
-  Smartphone,
   UploadCloud,
   X,
 } from 'lucide-react';
@@ -34,7 +32,6 @@ export const SettingsAndSupabaseModal: React.FC = () => {
   const {
     isSettingsOpen,
     setIsSettingsOpen,
-    setIsInstallModalOpen,
     settingsInitialTab,
     openSettingsTab,
     preferences,
@@ -92,12 +89,12 @@ export const SettingsAndSupabaseModal: React.FC = () => {
   if (!isSettingsOpen) return null;
 
   const themes: { id: ThemeId; name: string; primary: string; rail: string }[] = [
-    { id: 'classic-blue', name: 'Linear Cobalt', primary: '#3b66f5', rail: '#121316' },
-    { id: 'dark-obsidian', name: 'Obsidian Zinc', primary: '#18181b', rail: '#09090b' },
-    { id: 'forest-emerald', name: 'Forest Emerald', primary: '#059669', rail: '#0c1f1a' },
-    { id: 'sunset-amber', name: 'Warm Terracotta', primary: '#ea580c', rail: '#1f140e' },
-    { id: 'sakura-rose', name: 'Crimson Studio', primary: '#e11d48', rail: '#1f1016' },
-    { id: 'nordic-slate', name: 'Nordic Slate', primary: '#0284c7', rail: '#111a24' },
+    { id: 'classic-blue', name: '钴蓝线性', primary: '#3b66f5', rail: '#121316' },
+    { id: 'dark-obsidian', name: '曜石锌灰', primary: '#18181b', rail: '#09090b' },
+    { id: 'forest-emerald', name: '森林翡翠', primary: '#059669', rail: '#0c1f1a' },
+    { id: 'sunset-amber', name: '暖意陶土', primary: '#ea580c', rail: '#1f140e' },
+    { id: 'sakura-rose', name: '绯红工坊', primary: '#e11d48', rail: '#1f1016' },
+    { id: 'nordic-slate', name: '北欧岩灰', primary: '#0284c7', rail: '#111a24' },
   ];
 
   const handleConnectSupabase = async (e: React.FormEvent) => {
@@ -125,13 +122,13 @@ export const SettingsAndSupabaseModal: React.FC = () => {
           <div className="flex items-center gap-2 min-w-0">
             <Settings className="w-4 h-4 text-zinc-700 shrink-0" strokeWidth={1.75} />
             <h2 className="text-sm font-semibold text-zinc-900 tracking-tight truncate">
-              Settings & Integrations
+              设置与集成
             </h2>
           </div>
           <button
             onClick={() => setIsSettingsOpen(false)}
-            title="Close Settings"
-            aria-label="Close Settings"
+            title="关闭设置"
+            aria-label="关闭设置"
             className="p-1.5 rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 shrink-0"
           >
             <X className="w-4 h-4" strokeWidth={1.75} />
@@ -142,11 +139,9 @@ export const SettingsAndSupabaseModal: React.FC = () => {
         <div className="flex border-b border-zinc-200/80 bg-zinc-50 px-3 sm:px-6 gap-2 overflow-x-auto no-scrollbar">
           {(
             [
-              { id: 'general', label: 'General', Icon: Settings },
-              { id: 'themes', label: 'Themes', Icon: Palette },
-              { id: 'supabase', label: 'Supabase Backend', Icon: Database },
-              { id: 'shortcuts', label: 'Shortcuts', Icon: Keyboard },
-              { id: 'premium', label: 'TickTick Premium', Icon: Crown },
+              { id: 'general', label: '通用', Icon: Settings },
+              { id: 'themes', label: '主题', Icon: Palette },
+              { id: 'shortcuts', label: '快捷键', Icon: Keyboard },
             ] as const
           ).map(({ id: tabId, label, Icon }) => (
             <button
@@ -159,10 +154,7 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                   : 'border-transparent text-zinc-500 hover:text-zinc-800'
               }`}
             >
-              <Icon
-                className={`w-3.5 h-3.5 ${tabId === 'premium' ? 'text-amber-500' : ''}`}
-                strokeWidth={1.75}
-              />
+              <Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
               {label}
             </button>
           ))}
@@ -175,7 +167,7 @@ export const SettingsAndSupabaseModal: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    Display Name
+                    显示名称
                   </label>
                   <input
                     type="text"
@@ -184,12 +176,12 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                     className="w-full px-3 py-2 text-xs rounded-lg border border-zinc-300 focus:outline-none focus:border-zinc-900"
                   />
                   <span className="text-[10px] text-zinc-400 mt-0.5 block">
-                    Syncs to Supabase database & across devices in real time.
+                    仅保存在本机，无需登录。
                   </span>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    Email Address
+                    邮箱地址
                   </label>
                   <input
                     type="email"
@@ -202,9 +194,9 @@ export const SettingsAndSupabaseModal: React.FC = () => {
 
               <div className="flex items-center justify-between p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80">
                 <div>
-                  <div className="text-xs font-semibold text-zinc-800">Completion Sound Effects</div>
+                  <div className="text-xs font-semibold text-zinc-800">完成音效</div>
                   <div className="text-[11px] text-zinc-500">
-                    Play harmonic chime when checking off tasks, habits, or Pomodoros
+                    完成任务、习惯或番茄钟时播放和声音效
                   </div>
                 </div>
                 <input
@@ -221,24 +213,24 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                   <div>
                     <div className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
                       <Bell className="w-3.5 h-3.5 text-blue-600" />
-                      Mobile & Desktop Notifications
+                      移动端与桌面通知
                       {notificationPermission === 'granted' && (
                         <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                          Active
+                          已开启
                         </span>
                       )}
                       {notificationPermission === 'denied' && (
                         <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/60">
-                          Blocked
+                          已屏蔽
                         </span>
                       )}
                     </div>
                     <div className="text-[11px] text-zinc-500 mt-0.5">
                       {notificationPermission === 'granted'
-                        ? 'Lock screen, status bar, and audio chimes are enabled'
+                        ? '锁屏、状态栏与提示音已开启'
                         : notificationPermission === 'denied'
-                          ? 'Notifications are blocked in your phone/browser settings'
-                          : 'Permission required to alert you when task reminders arrive'}
+                          ? '通知已被手机或浏览器设置屏蔽'
+                          : '需要授权才能在任务提醒到达时通知你'}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -251,26 +243,26 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                         }}
                         className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"
                       >
-                        Enable Alerts
+                        开启提醒
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={async () => {
-                          const result = await sendDeviceNotification('TickTick Pro Mobile Alert 🔔', {
-                            body: 'Test notification working! Your task reminders will alert on this device.',
+                          const result = await sendDeviceNotification('Cayzify 提醒 🔔', {
+                            body: '测试通知正常！任务提醒会在此设备上提示。',
                             icon: './icon-192.png',
                             playSound: true,
                           });
                           if (result.success) {
                             pushToast({
-                              title: 'Test Alert Sent! 🔔',
-                              description: 'Notification banner and audio chime dispatched to your device.',
+                              title: '测试提醒已发送！🔔',
+                              description: '已向你的设备发送通知横幅和提示音。',
                               kind: 'success',
                             });
                           } else {
                             pushToast({
-                              title: 'Notice',
+                              title: '提示',
                               description: result.message,
                               kind: 'info',
                             });
@@ -278,7 +270,7 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                         }}
                         className="px-3 py-1.5 rounded-lg bg-zinc-200 hover:bg-zinc-300 text-zinc-800 text-xs font-semibold transition-colors"
                       >
-                        Test Alert
+                        测试提醒
                       </button>
                     )}
                   </div>
@@ -289,8 +281,8 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                   <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200/70 text-amber-900 text-[11px] leading-relaxed">
                     <Info className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="font-semibold block text-amber-950">iPhone Safari Requirement:</strong>
-                      Apple blocks web notifications in regular Safari browser tabs. To receive alerts on iPhone, tap Safari's <strong>Share (⎋)</strong> ➔ <strong>Add to Home Screen</strong>, then open TickTick Pro from your home screen.
+                      <strong className="font-semibold block text-amber-950">iPhone Safari 使用要求：</strong>
+                      Apple 禁止在普通 Safari 标签页中使用网页通知。要在 iPhone 上接收提醒，请点击 Safari 的 <strong>分享</strong> ➔ <strong>添加到主屏幕</strong>，然后从主屏幕打开 Cayzify。
                     </div>
                   </div>
                 )}
@@ -300,41 +292,20 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                   <div className="flex items-start gap-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200/70 text-rose-900 text-[11px] leading-relaxed">
                     <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="font-semibold block text-rose-950">How to Unblock on Phone:</strong>
-                      Tap the tune/lock icon in your browser URL bar ➔ <strong>Permissions / Site settings</strong> ➔ Set <strong>Notifications</strong> to <strong>Allow</strong>, then refresh.
+                      <strong className="font-semibold block text-rose-950">如何在手机上解除屏蔽：</strong>
+                      点击浏览器地址栏中的设置/锁形图标 ➔ <strong>权限 / 网站设置</strong> ➔ 将 <strong>通知</strong> 设为 <strong>允许</strong>，然后刷新页面。
                     </div>
                   </div>
                 )}
               </div>
 
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 gap-3">
-                <div>
-                  <div className="text-xs font-semibold text-blue-900 flex items-center gap-1.5">
-                    <Smartphone className="w-3.5 h-3.5 text-blue-600" />
-                    Mobile Application (PWA)
-                  </div>
-                  <div className="text-[11px] text-blue-700">
-                    Install TickTick Pro on your Android phone, iPhone, or Desktop for full-screen offline experience.
-                  </div>
-                </div>
-                <button
-                  onClick={() => {
-                    setIsSettingsOpen(false);
-                    setIsInstallModalOpen(true);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1 shrink-0"
-                >
-                  <Download className="w-3.5 h-3.5" /> Install App
-                </button>
-              </div>
-
               <div className="flex items-center justify-between p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 gap-3">
                 <div>
                   <div className="text-xs font-semibold text-rose-900">
-                    Start Blank (Clear All Data)
+                    从空白开始（清除所有数据）
                   </div>
                   <div className="text-[11px] text-rose-700">
-                    Wipe all tasks, lists, folders, tags, habits, and focus logs to start fresh from an empty workspace
+                    清除所有任务、清单、文件夹、标签、习惯与专注记录，从空白工作区重新开始
                   </div>
                 </div>
                 <button
@@ -344,15 +315,15 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                   }}
                   className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1 shrink-0"
                 >
-                  Start Blank
+                  从空白开始
                 </button>
               </div>
 
               <div className="flex items-center justify-between p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80 gap-3">
                 <div>
-                  <div className="text-xs font-semibold text-zinc-900">Restore Demo Workspace</div>
+                  <div className="text-xs font-semibold text-zinc-900">恢复示例工作区</div>
                   <div className="text-[11px] text-zinc-500">
-                    Restore sample demo tasks, habits, Pomodoro logs, and lists
+                    恢复示例任务、习惯、番茄钟记录与清单
                   </div>
                 </div>
                 <button
@@ -362,7 +333,7 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                   }}
                   className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-1 shrink-0"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Restore Demo
+                  <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> 恢复示例
                 </button>
               </div>
 
@@ -370,10 +341,10 @@ export const SettingsAndSupabaseModal: React.FC = () => {
               <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-2.5">
                 <div>
                   <div className="text-xs font-semibold text-zinc-900">
-                    Backup & Data Portability (JSON / CSV)
+                    备份与数据导出（JSON / CSV）
                   </div>
                   <div className="text-[11px] text-zinc-500 mt-0.5">
-                    Export a complete workspace backup (tasks, lists, habits, focus logs) or download tasks as CSV. Importing merges safely without wiping existing data.
+                    导出完整工作区备份（任务、清单、习惯、专注记录），或下载任务 CSV。导入时会安全合并，不会覆盖现有数据。
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -382,21 +353,21 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                     onClick={exportBackupJson}
                     className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                   >
-                    <Download className="w-3.5 h-3.5" strokeWidth={1.75} /> Export JSON Backup
+                    <Download className="w-3.5 h-3.5" strokeWidth={1.75} /> 导出 JSON 备份
                   </button>
                   <button
                     type="button"
                     onClick={exportTasksCsv}
                     className="px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-800 text-xs font-semibold inline-flex items-center gap-1.5"
                   >
-                    <DownloadCloud className="w-3.5 h-3.5" strokeWidth={1.75} /> Export Tasks (CSV)
+                    <DownloadCloud className="w-3.5 h-3.5" strokeWidth={1.75} /> 导出任务（CSV）
                   </button>
                   <button
                     type="button"
                     onClick={() => backupFileInputRef.current?.click()}
                     className="px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-800 text-xs font-semibold inline-flex items-center gap-1.5"
                   >
-                    <UploadCloud className="w-3.5 h-3.5" strokeWidth={1.75} /> Import JSON Backup
+                    <UploadCloud className="w-3.5 h-3.5" strokeWidth={1.75} /> 导入 JSON 备份
                   </button>
                   <input
                     ref={backupFileInputRef}
@@ -415,9 +386,9 @@ export const SettingsAndSupabaseModal: React.FC = () => {
               {/* Full-App Appearance Mode: Light vs Dark */}
               <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-semibold text-zinc-900">Appearance Mode</div>
+                  <div className="text-xs font-semibold text-zinc-900">外观模式</div>
                   <div className="text-[11px] text-zinc-500 mt-0.5">
-                    Switch the entire workspace between crisp Light Mode and Obsidian Dark Mode.
+                    在整个工作区中切换清爽的浅色模式与曜石深色模式。
                   </div>
                 </div>
                 <div className="inline-flex bg-zinc-200/70 p-0.5 rounded-lg shrink-0">
@@ -430,7 +401,7 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                         : 'text-zinc-500 hover:text-zinc-800'
                     }`}
                   >
-                    Light
+                    浅色
                   </button>
                   <button
                     type="button"
@@ -441,13 +412,13 @@ export const SettingsAndSupabaseModal: React.FC = () => {
                         : 'text-zinc-500 hover:text-zinc-800'
                     }`}
                   >
-                    Dark
+                    深色
                   </button>
                 </div>
               </div>
 
               <p className="text-xs text-zinc-500">
-                Personalize your navigation rail and accent tokens with disciplined studio themes.
+                用精心设计的主题配色，个性化你的导航栏与强调色。
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {themes.map((t) => {
@@ -735,12 +706,12 @@ CREATE POLICY "user_workspace" ON public.ticktick_workspace FOR ALL TO authentic
           {settingsInitialTab === 'shortcuts' && (
             <div className="space-y-2 text-xs">
               {[
-                ['Ctrl + K / Cmd + K', 'Open Command Palette & Global Search'],
-                ['Enter (in Quick Add)', 'Create Task with Smart NLP Parsing'],
-                ['#tag (in Quick Add)', 'Automatically assign or create tag'],
-                ['!high / !med / !low', 'Set task priority via keyboard'],
-                ['~ListName', 'Route task to target list'],
-                ['Space / Enter (on Task)', 'Inspect selected task details'],
+                ['Ctrl + K / Cmd + K', '打开命令面板与全局搜索'],
+                ['Enter（快速添加）', '使用自然语言解析创建任务'],
+                ['#标签（快速添加）', '自动分配或创建标签'],
+                ['!high / !med / !low', '用键盘设置任务优先级'],
+                ['~清单名', '将任务添加到指定清单'],
+                ['Space / Enter（任务上）', '查看所选任务详情'],
               ].map(([key, desc]) => (
                 <div
                   key={key}
@@ -762,9 +733,9 @@ CREATE POLICY "user_workspace" ON public.ticktick_workspace FOR ALL TO authentic
                   <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider bg-amber-400/15 text-amber-300 border border-amber-400/20 px-2 py-0.5 rounded-md">
                     <Crown className="w-3 h-3 fill-current" /> All Premium Capabilities Active
                   </div>
-                  <h3 className="text-base font-semibold tracking-tight">TickTick Premium Unlocked</h3>
+                  <h3 className="text-base font-semibold tracking-tight">Cayzify Workspace</h3>
                   <p className="text-xs text-zinc-400">
-                    Every TickTick Premium capability is unlocked and active in this workspace.
+                    Every Cayzify workspace capability is unlocked and active here.
                   </p>
                 </div>
               </div>

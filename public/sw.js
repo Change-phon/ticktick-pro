@@ -139,11 +139,11 @@ self.addEventListener('message', (event) => {
 
     activePomoTimeout = setTimeout(() => {
       self.registration.showNotification(
-        event.data.title || '🎉 Focus Session Finished!',
+        event.data.title || '🎉 专注结束！',
         {
           body:
             event.data.body ||
-            'Great job! You completed your focus session. Time for a break.',
+            '做得很好！你已完成这段专注，休息一下吧。',
           icon: './icon-192.png',
           badge: './icon-192.png',
           tag: 'ticktick-pomo-complete',

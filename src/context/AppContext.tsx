@@ -19,7 +19,6 @@ import {
 import {
   getSupabaseClient,
   getSupabaseConfig,
-  hasDismissedDatabasePrompt,
   saveRuntimeSupabaseConfig,
   setDatabasePromptDismissed,
 } from '../lib/supabase';
@@ -62,6 +61,7 @@ import {
   triggerBrowserDownload,
 } from '../utils/backupUtils';
 import { flushWorkspaceKeepalive } from '../utils/keepaliveSync';
+import { reminderLabelText, THEME_LABELS } from '../utils/labels';
 import { App as CapacitorApp } from '@capacitor/app';
 import {
   clearNativeStopwatchNotification,
@@ -290,21 +290,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
-  const [isDatabasePromptOpen, setIsDatabasePromptOpen] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    // Native Android app uses phone memory directly — never nag for Supabase setup
-    if (isNativePlatform()) return false;
-    if (
-      typeof navigator !== 'undefined' &&
-      navigator.webdriver &&
-      localStorage.getItem('ticktick_e2e_show_db_modal') !== 'true'
-    ) {
-      return false;
-    }
-    const config = getSupabaseConfig();
-    if (config.isConfigured) return false;
-    return !hasDismissedDatabasePrompt();
-  });
+  // Cayzify：默认纯本地存储，不再弹出云同步/登录引导
+  const [isDatabasePromptOpen, setIsDatabasePromptOpen] = useState<boolean>(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState<
     'general' | 'themes' | 'supabase' | 'shortcuts' | 'premium'
   >('general');
@@ -414,14 +401,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setNotificationPermission(outcome.status);
     if (outcome.granted) {
       pushToast({
-        title: 'Notifications Enabled',
-        description: 'You will receive desktop & mobile alerts when task reminders arrive',
+        title: '通知已开启',
+        description: '任务提醒到时会收到桌面端与移动端通知',
         kind: 'success',
       });
       return true;
     } else {
       pushToast({
-        title: 'Notification Alert',
+        title: '通知提醒',
         description: outcome.message,
         kind: 'info',
       });
@@ -431,8 +418,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const fireReminder = useCallback((task: Task, label: string) => {
     // 1. Dispatch cross-platform native notification (handles SW, Window, vibration & chime)
-    sendDeviceNotification(`TickTick Alert: ${task.title}`, {
-      body: `${label} • Due ${task.dueDate || 'Today'} ${task.startTime || ''}`.trim(),
+    const localizedLabel = reminderLabelText(label);
+    sendDeviceNotification(`Cayzify：${task.title}`, {
+      body: `${localizedLabel} · 截止 ${task.dueDate || '今天'} ${task.startTime || ''}`.trim(),
       icon: './icon-192.png',
       tag: `reminder-${task.id}`,
       playSound: preferences.soundAlertEnabled,
@@ -441,7 +429,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // 2. Set in-app active reminder modal
     setActiveReminder({
       task,
-      reminderLabel: label,
+      reminderLabel: localizedLabel,
       triggeredAt: format(new Date(), 'HH:mm'),
       isConstant: task.constantReminder,
     });
@@ -456,7 +444,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const currentTask = activeReminder.task;
     setActiveReminder(null);
     pushToast({
-      title: `Snoozed for ${minutes}m`,
+      title: `已稍后提醒 ${minutes} 分钟`,
       description: currentTask.title,
       kind: 'info',
     });
@@ -645,14 +633,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const session: PomodoroSession = {
           id: `pomo-${Date.now()}`,
           taskId: targetTask?.id,
-          taskTitle: targetTask?.title || 'Deep Focus Session',
+          taskTitle: targetTask?.title || '深度专注',
           mode: currentMode,
           startTime: new Date(now.getTime() - elapsedMinutes * 60 * 1000).toISOString(),
           endTime: now.toISOString(),
           durationMinutes: elapsedMinutes,
           note:
             note ||
-            `Focused for ${elapsedMinutes}m (${currentMode === 'stopwatch' ? 'Stopwatch' : 'Pomodoro'})`,
+            `专注了 ${elapsedMinutes} 分钟（${currentMode === 'stopwatch' ? '秒表' : '番茄钟'}）`,
           whiteNoiseUsed: activeWhiteNoise !== 'none' ? activeWhiteNoise : undefined,
         };
 
@@ -671,7 +659,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               completedPomos: targetTask.completedPomos + (currentMode === 'pomo' ? 1 : 0),
               focusSeconds: targetTask.focusSeconds + elapsedMinutes * 60,
             },
-            `Logged ${elapsedMinutes}m ${currentMode === 'stopwatch' ? 'Stopwatch' : 'Pomodoro'} focus session`
+            `记录了 ${elapsedMinutes} 分钟${currentMode === 'stopwatch' ? '秒表' : '番茄钟'}专注`
           );
         }
 
@@ -684,14 +672,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           soundEngine.playPomodoroCompleteAlarm();
         }
         pushToast({
-          title: `Focus session logged (+${elapsedMinutes}m)`,
-          description: targetTask ? targetTask.title : 'Achievement Score +15',
+          title: `专注记录已保存（+${elapsedMinutes} 分钟）`,
+          description: targetTask ? targetTask.title : '成就分 +15',
           kind: 'success',
         });
       } else if (isBreakPhase) {
         pushToast({
-          title: 'Break completed',
-          description: 'Ready to refocus!',
+          title: '休息结束',
+          description: '准备重新专注！',
           kind: 'info',
         });
       }
@@ -731,9 +719,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       () => {
         if (pomoPhaseRef.current === 'work') {
-          completeCurrentPomoSession('Completed full scheduled session', 'pomo');
+          completeCurrentPomoSession('完成了整个计划时段', 'pomo');
         } else {
-          completeCurrentPomoSession('Break completed', 'pomo');
+          completeCurrentPomoSession('休息结束', 'pomo');
         }
       }
     );
@@ -750,13 +738,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         backgroundTimerEngine.startPomodoro(
           pomoSecondsLeftRef.current,
           pomoPhaseRef.current,
-          targetTask?.title || 'Deep Focus Session'
+          targetTask?.title || '深度专注'
         );
         if (targetTask) {
           updateTaskRef.current(
             targetTask.id,
             {},
-            `Started Pomodoro timer (${pomoPhaseRef.current === 'work' ? `${preferencesRef.current.pomoDuration}m Focus` : 'Break'})`
+            `已开始番茄钟（${pomoPhaseRef.current === 'work' ? `专注 ${preferencesRef.current.pomoDuration} 分钟` : '休息'}）`
           );
         }
       } else {
@@ -770,13 +758,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (running) {
         backgroundTimerEngine.startStopwatch(
           stopwatchSecondsRef.current,
-          targetTask?.title || 'Focus Session'
+          targetTask?.title || '专注时段'
         );
         if (targetTask) {
           updateTaskRef.current(
             targetTask.id,
             {},
-            'Started Stopwatch focus session'
+            '已开始秒表专注'
           );
         }
       } else {
@@ -821,7 +809,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       backgroundTimerEngine.startPomodoro(
         nextSeconds,
         pomoPhaseRef.current,
-        targetTask?.title || 'Deep Focus Session'
+        targetTask?.title || '深度专注'
       );
     }
   }, []);
@@ -857,7 +845,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setPomoModeState(mode);
 
       const targetTask = tasksRef.current.find((t) => t.id === taskId);
-      const taskTitle = targetTask?.title || 'Deep Focus Session';
+      const taskTitle = targetTask?.title || '深度专注';
 
       if (mode === 'pomo') {
         setPomoPhaseState('work');
@@ -870,19 +858,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           updateTaskRef.current(
             targetTask.id,
             {},
-            `Started Pomodoro timer (${preferencesRef.current.pomoDuration}m Focus)`
+            `已开始番茄钟（专注 ${preferencesRef.current.pomoDuration} 分钟）`
           );
         }
       } else {
         setStopwatchSeconds(0);
         stopwatchSecondsRef.current = 0;
         setStopwatchRunning(true);
-        backgroundTimerEngine.startStopwatch(0, targetTask?.title || 'Focus Session');
+        backgroundTimerEngine.startStopwatch(0, targetTask?.title || '专注时段');
         if (targetTask) {
           updateTaskRef.current(
             targetTask.id,
             {},
-            'Started Stopwatch focus session'
+            '已开始秒表专注'
           );
         }
       }
@@ -904,7 +892,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const session: PomodoroSession = {
       id: `pomo-${Date.now()}`,
       taskId,
-      taskTitle: taskTitle || 'Manual Focus Session',
+      taskTitle: taskTitle || '手动专注',
       mode: 'pomo',
       startTime: start.toISOString(),
       endTime: end.toISOString(),
@@ -921,25 +909,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             completedPomos: target.completedPomos + Math.max(1, Math.round(durationMinutes / 25)),
             focusSeconds: target.focusSeconds + durationMinutes * 60,
           },
-          `Added manual focus record (${durationMinutes}m)`
+          `已添加手动专注记录（${durationMinutes} 分钟）`
         );
       }
     }
     pushToast({
-      title: 'Manual focus record saved',
-      description: `${taskTitle} (${durationMinutes}m)`,
+      title: '手动专注记录已保存',
+      description: `${taskTitle}（${durationMinutes} 分钟）`,
       kind: 'success',
     });
   };
 
   const deletePomodoroSession = (id: string) => {
     setPomodoroSessions((prev) => prev.filter((s) => s.id !== id));
-    pushToast({ title: 'Focus session log removed', kind: 'info' });
+    pushToast({ title: '专注记录已删除', kind: 'info' });
   };
 
   const clearPomodoroSessions = () => {
     setPomodoroSessions([]);
-    pushToast({ title: 'All focus session logs cleared', kind: 'info' });
+    pushToast({ title: '全部专注记录已清空', kind: 'info' });
   };
 
   const addTask = (partial: Partial<Task> & { title: string }): Task => {
@@ -976,7 +964,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         {
           id: `act-${Date.now()}`,
           actor: preferences.fullName,
-          action: 'Created task',
+          action: '创建任务',
           timestamp: format(new Date(), 'yyyy-MM-dd HH:mm'),
         },
       ],
@@ -1010,7 +998,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSelectedTaskId(newTask.id);
     }
     pushToast({
-      title: 'Task added',
+      title: '任务已添加',
       description: newTask.title,
       kind: 'action',
     });
@@ -1092,7 +1080,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               {
                 id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
                 actor: preferences.fullName,
-                action: `Completed recurring occurrence (${baseDate}); next scheduled on ${nextDue}`,
+                action: `完成了重复事项（${baseDate}）；下一次安排在 ${nextDue}`,
                 timestamp: nowFormatted,
               },
               ...t.activities,
@@ -1102,8 +1090,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]);
 
       pushToast({
-        title: 'Recurring task advanced',
-        description: `Next occurrence: ${nextDue}`,
+        title: '重复任务已推进',
+        description: `下一次：${nextDue}`,
         kind: 'success',
       });
       return;
@@ -1115,16 +1103,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         status: isCompleting ? 'completed' : 'todo',
         completedAt: isCompleting ? new Date().toISOString() : undefined,
       },
-      isCompleting ? 'Marked task as completed' : 'Reopened task'
+      isCompleting ? '将任务标记为已完成' : '重新打开任务'
     );
 
     if (isCompleting) {
       pushToast({
-        title: 'Task completed',
+        title: '任务已完成',
         description: target.title,
         kind: 'success',
         onUndo: () => {
-          updateTask(id, { status: 'todo', completedAt: undefined }, 'Reopened task via Undo');
+          updateTask(id, { status: 'todo', completedAt: undefined }, '通过撤销重新打开任务');
         },
       });
     }
@@ -1136,7 +1124,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (permanent) {
       setTasks((prev) => prev.filter((t) => t.id !== id));
       pushToast({
-        title: 'Task permanently deleted',
+        title: '任务已永久删除',
         description: target?.title,
         kind: 'info',
         onUndo: target
@@ -1144,14 +1132,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               setTasks((prev) =>
                 prev.some((t) => t.id === target.id) ? prev : [target, ...prev]
               );
-              pushToast({ title: 'Task restored', description: target.title, kind: 'success' });
+              pushToast({ title: '任务已恢复', description: target.title, kind: 'success' });
             }
           : undefined,
       });
     } else {
-      updateTask(id, { status: 'trash' }, 'Moved task to Trash');
+      updateTask(id, { status: 'trash' }, '已移到回收站');
       pushToast({
-        title: 'Moved to Trash',
+        title: '已移到回收站',
         description: target?.title,
         kind: 'info',
         onUndo: () => restoreTask(id),
@@ -1160,8 +1148,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const restoreTask = (id: string) => {
-    updateTask(id, { status: 'todo' }, 'Restored task from Trash');
-    pushToast({ title: 'Task restored', kind: 'success' });
+    updateTask(id, { status: 'todo' }, '从回收站恢复任务');
+    pushToast({ title: '任务已恢复', kind: 'success' });
   };
 
   const emptyTrash = () => {
@@ -1172,7 +1160,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setTasks((prev) => prev.filter((t) => t.status !== 'trash'));
     pushToast({
-      title: `Emptied ${trashed.length} task${trashed.length === 1 ? '' : 's'} from Trash`,
+      title: `已清空回收站中的 ${trashed.length} 项任务`,
       kind: 'info',
       onUndo: () => {
         setTasks((prev) => {
@@ -1180,7 +1168,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const toRestore = trashed.filter((t) => !existingIds.has(t.id));
           return [...toRestore, ...prev];
         });
-        pushToast({ title: 'Trash restored', kind: 'success' });
+        pushToast({ title: '回收站已恢复', kind: 'success' });
       },
     });
   };
@@ -1190,7 +1178,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!orig) return;
     addTask({
       ...orig,
-      title: `${orig.title} (Copy)`,
+      title: `${orig.title}（副本）`,
       status: 'todo',
       subtasks: orig.subtasks.map((s) => ({ ...s, id: `sub-${Date.now()}-${Math.random()}` })),
     });
@@ -1207,7 +1195,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completed: false,
       },
     ];
-    updateTask(taskId, { subtasks: nextSubtasks }, `Added checklist item "${title.trim()}"`);
+    updateTask(taskId, { subtasks: nextSubtasks }, `已添加清单项“${title.trim()}”`);
   };
 
   const toggleSubtask = (taskId: string, subtaskId: string) => {
@@ -1240,7 +1228,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createdAt: format(new Date(), 'yyyy-MM-dd HH:mm'),
       },
     ];
-    updateTask(taskId, { comments: nextComments }, 'Added a comment');
+    updateTask(taskId, { comments: nextComments }, '已添加评论');
   };
 
   const addTaskAttachment = (
@@ -1256,13 +1244,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       {
         id: `att-${Date.now()}`,
         name: name.trim(),
-        size: type === 'link' ? 'External URL' : '420 KB',
+        size: type === 'link' ? '外部链接' : '420 KB',
         type,
         url: url.trim() || '#',
         uploadedAt: format(new Date(), 'yyyy-MM-dd'),
       },
     ];
-    updateTask(taskId, { attachments: nextAttachments }, `Attached "${name.trim()}"`);
+    updateTask(taskId, { attachments: nextAttachments }, `已附加“${name.trim()}”`);
   };
 
   const saveTaskAsTemplate = (taskId: string) => {
@@ -1271,7 +1259,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newTpl: TaskTemplate = {
       id: `tpl-${Date.now()}`,
       name: task.title,
-      category: 'Custom',
+      category: '自定义',
       title: task.title,
       content: task.content,
       priority: task.priority,
@@ -1280,9 +1268,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       subtasks: task.subtasks.map((s) => ({ title: s.title })),
     };
     setTemplates((prev) => [newTpl, ...prev]);
-    updateTask(taskId, {}, 'Saved task as reusable Template');
+    updateTask(taskId, {}, '已将任务保存为可复用模板');
     pushToast({
-      title: 'Saved to Templates Hub',
+      title: '已保存到模板中心',
       description: task.title,
       kind: 'success',
     });
@@ -1337,18 +1325,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (viewMode === 'kanban') {
       setSections((prev) => [
         ...prev,
-        { id: `sec-${Date.now()}-1`, listId: newList.id, name: 'To Do', sortOrder: 0 },
-        { id: `sec-${Date.now()}-2`, listId: newList.id, name: 'In Progress', sortOrder: 1 },
-        { id: `sec-${Date.now()}-3`, listId: newList.id, name: 'Done', sortOrder: 2 },
+        { id: `sec-${Date.now()}-1`, listId: newList.id, name: '待办', sortOrder: 0 },
+        { id: `sec-${Date.now()}-2`, listId: newList.id, name: '进行中', sortOrder: 1 },
+        { id: `sec-${Date.now()}-3`, listId: newList.id, name: '已完成', sortOrder: 2 },
       ]);
     }
-    pushToast({ title: `Created list "${newList.name}"`, kind: 'success' });
+    pushToast({ title: `已创建清单“${newList.name}”`, kind: 'success' });
     return newList;
   };
 
   const updateList = (id: string, patch: Partial<TaskList>) => {
     setLists((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
-    pushToast({ title: 'List updated', kind: 'success' });
+    pushToast({ title: '清单已更新', kind: 'success' });
   };
 
   const duplicateList = (id: string) => {
@@ -1358,7 +1346,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const copy: TaskList = {
       ...source,
       id: copyId,
-      name: `${source.name} (Copy)`,
+      name: `${source.name}（副本）`,
       sortOrder: lists.length,
     };
     setLists((prev) => [...prev, copy]);
@@ -1374,7 +1362,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
       setTasks((prev) => [...clonedTasks, ...prev]);
     }
-    pushToast({ title: `Duplicated list "${source.name}"`, kind: 'success' });
+    pushToast({ title: `已复制清单“${source.name}”`, kind: 'success' });
   };
 
   const deleteList = (id: string) => {
@@ -1385,8 +1373,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSidebarSelection({ kind: 'smart', id: 'inbox' });
     }
     pushToast({
-      title: target ? `Deleted list "${target.name}"` : 'List deleted',
-      description: 'Tasks moved to Inbox',
+      title: target ? `已删除清单“${target.name}”` : '清单已删除',
+      description: '任务已移到收集箱',
       kind: 'info',
     });
   };
@@ -1402,14 +1390,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         sortOrder: prev.length,
       },
     ]);
-    pushToast({ title: `Folder "${name.trim()}" created`, kind: 'success' });
+    pushToast({ title: `已创建文件夹“${name.trim()}”`, kind: 'success' });
   };
 
   const updateFolder = (id: string, name: string) => {
     const clean = name.trim();
     if (!clean) return;
     setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, name: clean } : f)));
-    pushToast({ title: `Folder renamed to "${clean}"`, kind: 'success' });
+    pushToast({ title: `文件夹已重命名为“${clean}”`, kind: 'success' });
   };
 
   const deleteFolder = (id: string) => {
@@ -1419,8 +1407,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prev.map((l) => (l.folderId === id ? { ...l, folderId: undefined } : l))
     );
     pushToast({
-      title: target ? `Deleted folder "${target.name}"` : 'Folder deleted',
-      description: 'Lists inside were moved to root',
+      title: target ? `已删除文件夹“${target.name}”` : '文件夹已删除',
+      description: '其中的清单已移到根目录',
       kind: 'info',
     });
   };
@@ -1449,7 +1437,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (prev.some((t) => t.name === clean)) return prev;
       return [...prev, { id: `tag-${Date.now()}`, name: clean, color }];
     });
-    pushToast({ title: `Tag #${clean} created`, kind: 'success' });
+    pushToast({ title: `已创建标签 #${clean}`, kind: 'success' });
   };
 
   const updateTag = (id: string, name: string, color: string) => {
@@ -1470,7 +1458,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSidebarSelection({ kind: 'tag', id: clean });
       }
     }
-    pushToast({ title: `Tag updated to #${clean}`, kind: 'success' });
+    pushToast({ title: `标签已更新为 #${clean}`, kind: 'success' });
   };
 
   const deleteTag = (id: string) => {
@@ -1486,13 +1474,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (sidebarSelection.kind === 'tag' && sidebarSelection.id === target.name) {
         setSidebarSelection({ kind: 'smart', id: 'today' });
       }
-      pushToast({ title: `Deleted tag #${target.name}`, kind: 'info' });
+      pushToast({ title: `已删除标签 #${target.name}`, kind: 'info' });
     }
   };
 
   const addCustomFilter = (filter: Omit<CustomFilter, 'id'>) => {
     setCustomFilters((prev) => [...prev, { ...filter, id: `filter-${Date.now()}` }]);
-    pushToast({ title: `Saved filter "${filter.name}"`, kind: 'success' });
+    pushToast({ title: `已保存筛选器“${filter.name}”`, kind: 'success' });
   };
 
   const deleteCustomFilter = (id: string) => {
@@ -1500,7 +1488,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (sidebarSelection.kind === 'filter' && sidebarSelection.id === id) {
       setSidebarSelection({ kind: 'smart', id: 'today' });
     }
-    pushToast({ title: 'Filter removed', kind: 'info' });
+    pushToast({ title: '筛选器已删除', kind: 'info' });
   };
 
   const addHabit = (habit: Omit<Habit, 'id' | 'logs' | 'createdAt'>) => {
@@ -1511,12 +1499,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
     setHabits((prev) => [...prev, newHabit]);
-    pushToast({ title: `Habit "${habit.name}" added`, kind: 'success' });
+    pushToast({ title: `已添加习惯“${habit.name}”`, kind: 'success' });
   };
 
   const updateHabit = (id: string, patch: Partial<Habit>) => {
     setHabits((prev) => prev.map((h) => (h.id === id ? { ...h, ...patch } : h)));
-    pushToast({ title: 'Habit updated', kind: 'success' });
+    pushToast({ title: '习惯已更新', kind: 'success' });
   };
 
   const deleteHabitLog = (habitId: string, dateStr: string) => {
@@ -1528,14 +1516,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ...habit, logs: nextLogs };
       })
     );
-    pushToast({ title: `Removed habit check-in for ${dateStr}`, kind: 'info' });
+    pushToast({ title: `已移除 ${dateStr} 的习惯打卡`, kind: 'info' });
   };
 
   const clearHabitLogs = (habitId: string) => {
     setHabits((prev) =>
       prev.map((habit) => (habit.id === habitId ? { ...habit, logs: {} } : habit))
     );
-    pushToast({ title: 'Cleared habit check-in history', kind: 'info' });
+    pushToast({ title: '已清空习惯打卡历史', kind: 'info' });
   };
 
   const toggleHabitDate = (
@@ -1621,7 +1609,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             value: 0,
             completed: false,
             skipped: true,
-            note: existing?.note || 'Rest day',
+            note: existing?.note || '休息日',
             timestamp: new Date().toISOString(),
           };
         }
@@ -1636,7 +1624,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addCountdown = (item: Omit<CountdownItem, 'id'>) => {
     setCountdowns((prev) => [{ ...item, id: `cd-${Date.now()}` }, ...prev]);
-    pushToast({ title: `Countdown "${item.title}" created`, kind: 'success' });
+    pushToast({ title: `已创建倒数日“${item.title}”`, kind: 'success' });
   };
 
   const deleteCountdown = (id: string) => {
@@ -1662,16 +1650,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         events: [
           {
             id: `ext-${Date.now()}`,
-            title: `${name} Synced Event`,
+            title: `${name} 同步日程`,
             date: todayStr,
             startTime: '11:00',
             endTime: '12:00',
-            location: 'External Calendar',
+            location: '外部日历',
           },
         ],
       },
     ]);
-    pushToast({ title: `Subscribed to ${name}`, kind: 'success' });
+    pushToast({ title: `已订阅 ${name}`, kind: 'success' });
   };
 
   const toggleCalendarSubscription = (id: string) => {
@@ -1686,7 +1674,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setTheme = (theme: ThemeId) => {
     updatePreferences({ theme });
-    pushToast({ title: `Theme updated`, description: theme, kind: 'info' });
+    pushToast({ title: '主题已更新', description: THEME_LABELS[theme] ?? theme, kind: 'info' });
   };
 
   const openSettingsTab = (
@@ -1724,7 +1712,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTemplates(INITIAL_TEMPLATES);
     setCalendarSubscriptions(INITIAL_CALENDAR_SUBSCRIPTIONS);
     setPreferences(INITIAL_PREFERENCES);
-    pushToast({ title: 'Sample workspace restored', kind: 'info' });
+    pushToast({ title: '已恢复示例工作区', kind: 'info' });
   };
 
   const clearAllWorkspaceData = () => {
@@ -1779,16 +1767,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             });
           if (error) {
             pushToast({
-              title: 'Cloud sync warning',
-              description: `Cleared locally, but cloud update failed: ${error.message}`,
+              title: '云同步警告',
+              description: `已在本地清空，但云端更新失败：${error.message}`,
               kind: 'info',
             });
           }
         } catch (err) {
-          const msg = err instanceof Error ? err.message : 'Cloud update error';
+          const msg = err instanceof Error ? err.message : '云端更新出错';
           pushToast({
-            title: 'Cloud sync warning',
-            description: `Cleared locally, but cloud update failed: ${msg}`,
+            title: '云同步警告',
+            description: `已在本地清空，但云端更新失败：${msg}`,
             kind: 'info',
           });
         }
@@ -1822,8 +1810,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSidebarSelection({ kind: 'smart', id: 'inbox' });
     setPreferences((prev) => ({ ...prev, achievementScore: 0 }));
     pushToast({
-      title: 'Workspace reset to blank slate',
-      description: 'All demo tasks, lists, folders, tags, habits & focus logs cleared.',
+      title: '工作区已重置为空',
+      description: '所有示例任务、清单、文件夹、标签、习惯与专注记录已清除。',
       kind: 'success',
     });
   };
@@ -2039,8 +2027,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setHasPendingSync(false);
       if (!silent) {
         pushToast({
-          title: 'Personal Data Loaded from Database',
-          description: `${cleanedTasks.length} tasks & ${(effectiveSnap.pomodoroSessions || []).length} focus logs synced`,
+          title: '已从数据库加载个人数据',
+          description: `已同步 ${cleanedTasks.length} 项任务与 ${(effectiveSnap.pomodoroSessions || []).length} 条专注记录`,
           kind: 'success',
         });
       }
@@ -2053,10 +2041,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const snap = buildSnapshotRef.current();
     const json = serializeWorkspaceBackup(snap);
     const dateStamp = format(new Date(), 'yyyy-MM-dd');
-    triggerBrowserDownload(json, `ticktick-pro-backup-${dateStamp}.json`, 'application/json');
+    triggerBrowserDownload(json, `cayzify-backup-${dateStamp}.json`, 'application/json');
     pushToast({
-      title: 'Backup exported (JSON)',
-      description: `${snap.tasks.length} tasks & ${snap.habits.length} habits saved`,
+      title: '备份已导出（JSON）',
+      description: `已保存 ${snap.tasks.length} 项任务与 ${snap.habits.length} 个习惯`,
       kind: 'success',
     });
   }, [pushToast]);
@@ -2064,10 +2052,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const exportTasksCsv = useCallback(() => {
     const csv = tasksToCsv(tasks, lists);
     const dateStamp = format(new Date(), 'yyyy-MM-dd');
-    triggerBrowserDownload(csv, `ticktick-pro-tasks-${dateStamp}.csv`, 'text/csv;charset=utf-8;');
+    triggerBrowserDownload(csv, `cayzify-tasks-${dateStamp}.csv`, 'text/csv;charset=utf-8;');
     pushToast({
-      title: 'Tasks exported (CSV)',
-      description: `${tasks.filter((t) => t.status !== 'trash').length} tasks exported`,
+      title: '任务已导出（CSV）',
+      description: `已导出 ${tasks.filter((t) => t.status !== 'trash').length} 项任务`,
       kind: 'success',
     });
   }, [tasks, lists, pushToast]);
@@ -2122,15 +2110,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           saveStored('cal_subs', merged.calendarSubscriptions);
         }
         pushToast({
-          title: 'Backup imported & merged',
-          description: `${cleanedTasks.length} tasks available in workspace`,
+          title: '备份已导入并合并',
+          description: `工作区中共有 ${cleanedTasks.length} 项任务`,
           kind: 'success',
         });
         return true;
       } catch (err) {
         pushToast({
-          title: 'Backup import failed',
-          description: err instanceof Error ? err.message : 'Invalid backup file',
+          title: '备份导入失败',
+          description: err instanceof Error ? err.message : '备份文件无效',
           kind: 'info',
         });
         return false;
@@ -2379,7 +2367,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             (row: Record<string, unknown>) => ({
               id: String(row.id),
               taskId: row.task_id ? String(row.task_id) : undefined,
-              taskTitle: String(row.task_title || 'Focus Session'),
+              taskTitle: String(row.task_title || '专注时段'),
               mode: row.mode === 'stopwatch' ? 'stopwatch' : 'pomo',
               startTime: String(row.start_time || new Date().toISOString()),
               endTime: String(row.end_time || new Date().toISOString()),
@@ -3000,7 +2988,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (res.ok) {
           setHasPendingSync(false);
           pushToast({
-            title: 'Back online — pending edits synced',
+            title: '网络已恢复——待同步的修改已同步',
             kind: 'success',
           });
         }
@@ -3151,7 +3139,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const targetTask = tasksRef.current.find((t) => t.id === activePomoTaskIdRef.current);
     void updateNativePomodoroLiveNotification({
       secondsLeft: pomoSecondsLeft,
-      taskTitle: targetTask?.title || 'Deep Focus Session',
+      taskTitle: targetTask?.title || '深度专注',
       phase: pomoPhase,
     });
   }, [pomoTimerRunning, pomoSecondsLeft, pomoPhase]);
@@ -3162,7 +3150,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const targetTask = tasksRef.current.find((t) => t.id === activePomoTaskIdRef.current);
     void updateNativeStopwatchLiveNotification({
       elapsedSeconds: stopwatchSeconds,
-      taskTitle: targetTask?.title || 'Focus Session',
+      taskTitle: targetTask?.title || '专注时段',
     });
   }, [stopwatchRunning, stopwatchSeconds]);
 

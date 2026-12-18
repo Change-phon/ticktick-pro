@@ -3,13 +3,16 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "author": "Cayzify",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "test:e2e": "playwright test",
-    "android:sync": "npm run build && npx cap sync android"
+    "android:sync": "npm run build && npx cap sync android",
+    "desktop:build": "npm run build && dotnet build desktop/Cayzify/Cayzify.csproj -c Release",
+    "desktop:publish": "npm run build && dotnet publish desktop/Cayzify/Cayzify.csproj -c Release -r win-x64 --self-contained false -o desktop-release"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",

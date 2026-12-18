@@ -29,7 +29,7 @@ export const SonnerToaster: React.FC<SonnerToasterProps> = ({ toasts, onDismiss 
   return (
     <div
       role="region"
-      aria-label="Notifications"
+      aria-label="通知"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       className="fixed bottom-16 right-3 left-3 sm:left-auto sm:bottom-4 sm:right-4 z-50 sm:w-80 pointer-events-none flex flex-col items-end"
@@ -77,12 +77,12 @@ export const SonnerToaster: React.FC<SonnerToasterProps> = ({ toasts, onDismiss 
                     }}
                     className="px-2 py-1 rounded-md bg-zinc-900 text-white text-[11px] font-medium hover:bg-zinc-800"
                   >
-                    Undo
+                    撤销
                   </button>
                 )}
                 <button
                   onClick={() => onDismiss(toast.id)}
-                  aria-label="Dismiss notification"
+                   aria-label="关闭通知"
                   className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100"
                 >
                   <X className="w-3.5 h-3.5" />

@@ -1,15 +1,15 @@
 {
-  "id": "ticktick-pro-workspace",
-  "name": "TickTick Pro",
-  "short_name": "TickTick",
-  "description": "Precision Task, Calendar, Focus Pomodoro & Habit Workspace",
+  "id": "cayzify",
+  "name": "Cayzify",
+  "short_name": "Cayzify",
+  "description": "Cayzify — 轻松高效的日常效率工作区，管理任务、专注与校园生活",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#3b66f5",
-  "lang": "en",
+  "lang": "zh-CN",
   "dir": "ltr",
   "categories": ["productivity", "utilities"],
   "icons": [
@@ -40,30 +40,30 @@
   ],
   "shortcuts": [
     {
-      "name": "Today Tasks",
-      "short_name": "Today",
-      "description": "View today's priority tasks",
+      "name": "今日任务",
+      "short_name": "今天",
+      "description": "查看今天的重要任务",
       "url": "./#today",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Pomodoro Focus",
-      "short_name": "Focus",
-      "description": "Start a focus timer session",
+      "name": "番茄钟专注",
+      "short_name": "专注",
+      "description": "开始一段专注计时",
       "url": "./#focus",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Calendar",
-      "short_name": "Calendar",
-      "description": "View task calendar",
+      "name": "日历",
+      "short_name": "日历",
+      "description": "查看任务日历",
       "url": "./#calendar",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Habit Tracker",
-      "short_name": "Habits",
-      "description": "Track daily habits and streaks",
+      "name": "习惯打卡",
+      "short_name": "习惯",
+      "description": "记录每日习惯与连续打卡",
       "url": "./#habits",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
     }

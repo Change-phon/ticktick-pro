@@ -24,4 +24,11 @@ describe('parseNaturalLanguageTask', () => {
     expect(res.durationMinutes).toBe(15);
     expect(res.priority).toBe(3);
   });
+
+  it('extracts Chinese tag and list tokens', () => {
+    const res = parseNaturalLanguageTask('准备周会资料 #工作 ~工程冲刺');
+    expect(res.cleanTitle).toBe('准备周会资料');
+    expect(res.tags).toEqual(['工作']);
+    expect(res.listName).toBe('工程冲刺');
+  });
 });

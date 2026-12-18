@@ -3,11 +3,7 @@ import {
   BarChart3,
   Calendar,
   CheckSquare,
-  Cloud,
-  CloudOff,
   Compass,
-  Crown,
-  Download,
   Flame,
   Grid2X2,
   Hourglass,
@@ -27,7 +23,6 @@ export const NavigationRail: React.FC = () => {
     activeModule,
     setActiveModule,
     setIsCommandOpen,
-    setIsInstallModalOpen,
     openSettingsTab,
     pomoRunning,
     pomoTimerRunning,
@@ -37,7 +32,6 @@ export const NavigationRail: React.FC = () => {
     stopwatchSeconds,
     preferences,
     updatePreferences,
-    supabaseStatus,
     tasks,
   } = useApp();
 
@@ -63,22 +57,22 @@ export const NavigationRail: React.FC = () => {
   }[] = [
     {
       id: 'tasks',
-      label: 'Tasks',
-      shortLabel: 'Tasks',
+      label: '任务',
+      shortLabel: '任务',
       icon: <CheckSquare className="w-[18px] h-[18px]" strokeWidth={1.75} />,
       badge: todayCount > 0 ? todayCount : undefined,
     },
     {
       id: 'calendar',
-      label: 'Calendar (5 Views)',
-      shortLabel: 'Calendar',
+      label: '日历（5 种视图）',
+      shortLabel: '日历',
       icon: <Calendar className="w-[18px] h-[18px]" strokeWidth={1.75} />,
       isPremiumFeature: true,
     },
     {
       id: 'pomodoro',
-      label: 'Pomodoro & Focus',
-      shortLabel: 'Focus',
+      label: '番茄钟与专注',
+      shortLabel: '专注',
       icon: <Timer className="w-[18px] h-[18px]" strokeWidth={1.75} />,
       badge: pomoRunning
         ? formatTimer(pomoMode === 'pomo' ? pomoSecondsLeft : stopwatchSeconds)
@@ -90,33 +84,33 @@ export const NavigationRail: React.FC = () => {
     },
     {
       id: 'habits',
-      label: 'Habit Tracker',
-      shortLabel: 'Habits',
+      label: '习惯打卡',
+      shortLabel: '习惯',
       icon: <Flame className="w-[18px] h-[18px]" strokeWidth={1.75} />,
     },
     {
       id: 'matrix',
-      label: 'Eisenhower Matrix',
-      shortLabel: 'Matrix',
+      label: '艾森豪威尔矩阵',
+      shortLabel: '四象限',
       icon: <Grid2X2 className="w-[18px] h-[18px]" strokeWidth={1.75} />,
     },
     {
       id: 'countdown',
-      label: 'Countdown',
-      shortLabel: 'Countdown',
+      label: '倒数日',
+      shortLabel: '倒数日',
       icon: <Hourglass className="w-[18px] h-[18px]" strokeWidth={1.75} />,
     },
     {
       id: 'statistics',
-      label: 'Statistics & Score',
-      shortLabel: 'Stats',
+      label: '统计与成就',
+      shortLabel: '统计',
       icon: <BarChart3 className="w-[18px] h-[18px]" strokeWidth={1.75} />,
       isPremiumFeature: true,
     },
     {
       id: 'templates',
-      label: 'Templates & Hub',
-      shortLabel: 'Templates',
+      label: '模板与中心',
+      shortLabel: '模板',
       icon: <Compass className="w-[18px] h-[18px]" strokeWidth={1.75} />,
       isPremiumFeature: true,
     },
@@ -130,14 +124,14 @@ export const NavigationRail: React.FC = () => {
     <>
       {/* Desktop Far-Left Vertical Rail (md and up) */}
       <aside
-        aria-label="Primary Module Navigation"
+        aria-label="主导航"
         style={{ backgroundColor: 'var(--brand-rail-bg)' }}
         className="hidden md:flex w-14 shrink-0 flex-col items-center py-3 text-zinc-400 select-none z-20 border-r border-white/[0.07]"
       >
         {/* Profile & Premium Crown */}
         <button
-          onClick={() => openSettingsTab('premium')}
-          title={`${preferences.fullName} — TickTick Premium Active (Achievement Score: ${preferences.achievementScore})`}
+          onClick={() => openSettingsTab('general')}
+          title={`${preferences.fullName} — Cayzify`}
           className="relative group mb-4 focus:outline-none"
         >
           <div
@@ -150,11 +144,6 @@ export const NavigationRail: React.FC = () => {
               .join('')
               .slice(0, 2)}
           </div>
-          {preferences.isPremium && (
-            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-zinc-950 flex items-center justify-center ring-2 ring-zinc-950">
-              <Crown className="w-2 h-2 fill-current" strokeWidth={2} />
-            </span>
-          )}
         </button>
 
         {/* Main Module Icons */}
@@ -197,12 +186,12 @@ export const NavigationRail: React.FC = () => {
           })}
         </nav>
 
-        {/* Bottom Actions: Command Search, Supabase Sync Status, Settings */}
+        {/* Bottom Actions: Theme, Command Search, Settings */}
         <div className="flex flex-col items-center gap-1 w-full px-1.5 pt-2 border-t border-white/[0.07]">
           <button
             onClick={() => updatePreferences({ darkMode: !preferences.darkMode })}
-            title={preferences.darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            aria-label={preferences.darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            title={preferences.darkMode ? '切换到浅色模式' : '切换到深色模式'}
+            aria-label={preferences.darkMode ? '切换到浅色模式' : '切换到深色模式'}
             className="w-10 h-10 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
           >
             {preferences.darkMode ? (
@@ -214,52 +203,17 @@ export const NavigationRail: React.FC = () => {
 
           <button
             onClick={() => setIsCommandOpen(true)}
-            title="Command Palette & Global Search (Ctrl+K)"
-            aria-label="Open Command Palette"
+            title="命令面板与全局搜索（Ctrl+K）"
+            aria-label="打开命令面板"
             className="w-10 h-10 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
           >
             <Search className="w-4 h-4" strokeWidth={1.75} />
           </button>
 
           <button
-            onClick={() => openSettingsTab('supabase')}
-            title={
-              supabaseStatus === 'connected'
-                ? 'Supabase Backend Connected (Click to manage sync)'
-                : 'Local-First Mode Active (Click to connect Supabase Backend)'
-            }
-            aria-label="Supabase Backend Settings"
-            className="relative w-10 h-10 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
-          >
-            {supabaseStatus === 'connected' || supabaseStatus === 'syncing' ? (
-              <Cloud className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
-            ) : (
-              <CloudOff className="w-4 h-4 text-zinc-400" strokeWidth={1.75} />
-            )}
-            <span
-              className={`absolute bottom-2 right-2 w-1.5 h-1.5 rounded-full ring-2 ring-zinc-950 ${
-                supabaseStatus === 'connected'
-                  ? 'bg-emerald-400'
-                  : supabaseStatus === 'syncing'
-                    ? 'bg-blue-400 animate-ping'
-                    : 'bg-amber-400'
-              }`}
-            />
-          </button>
-
-          <button
-            onClick={() => setIsInstallModalOpen(true)}
-            title="Install TickTick Pro App (Mobile / Desktop PWA)"
-            aria-label="Install App"
-            className="w-10 h-10 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
-          >
-            <Download className="w-4 h-4" strokeWidth={1.75} />
-          </button>
-
-          <button
             onClick={() => openSettingsTab('general')}
-            title="Settings, Themes & Keyboard Shortcuts"
-            aria-label="Open Settings"
+            title="设置、主题与键盘快捷键"
+            aria-label="打开设置"
             className="w-10 h-10 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
           >
             <Settings className="w-4 h-4" strokeWidth={1.75} />
@@ -269,7 +223,7 @@ export const NavigationRail: React.FC = () => {
 
       {/* Mobile Bottom Navigation Bar (<768px) — Material 3 Native Phone Style */}
       <nav
-        aria-label="Mobile Bottom Navigation"
+        aria-label="底部导航"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 min-h-[4rem] bg-white/95 backdrop-blur-lg border-t border-zinc-200/80 shadow-[0_-4px_20px_rgba(0,0,0,0.04)] grid grid-cols-5 items-center px-1.5 select-none pb-[env(safe-area-inset-bottom,0px)]"
       >
         {primaryMobileItems.map((item) => {
@@ -313,7 +267,7 @@ export const NavigationRail: React.FC = () => {
         {/* 5th Tab: More Modules, Search & Settings Drawer */}
         <button
           onClick={() => setMobileMoreOpen((v) => !v)}
-          aria-label="More Modules and Settings"
+          aria-label="更多模块与设置"
           className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl gap-1 tactile-press ${
             isOverflowActive || mobileMoreOpen
               ? 'text-zinc-950 font-semibold'
@@ -327,7 +281,7 @@ export const NavigationRail: React.FC = () => {
           >
             <MoreHorizontal className="w-[18px] h-[18px]" strokeWidth={1.75} />
           </div>
-          <span className="text-[10.5px] leading-none tracking-tight">More</span>
+          <span className="text-[10.5px] leading-none tracking-tight">更多</span>
         </button>
       </nav>
 
@@ -357,14 +311,9 @@ export const NavigationRail: React.FC = () => {
                     .slice(0, 2)}
                 </div>
                 <div>
-                  <div className="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
-                    {preferences.fullName}
-                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-700 text-[10px] font-semibold">
-                      <Crown className="w-2.5 h-2.5 fill-current" /> Pro
-                    </span>
-                  </div>
+                  <div className="text-xs font-semibold text-zinc-900">{preferences.fullName}</div>
                   <div className="text-[11px] font-mono-num text-zinc-400">
-                    Achievement Score: {preferences.achievementScore}
+                    成就分：{preferences.achievementScore}
                   </div>
                 </div>
               </div>
@@ -400,8 +349,8 @@ export const NavigationRail: React.FC = () => {
               })}
             </div>
 
-            {/* Global Actions: Dark Mode, Search, Sync, Settings, Install */}
-            <div className="grid grid-cols-5 gap-1.5 pt-2 border-t border-zinc-100">
+            {/* Global Actions: Dark Mode, Search, Settings */}
+            <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-zinc-100">
               <button
                 onClick={() => {
                   updatePreferences({ darkMode: !preferences.darkMode });
@@ -413,7 +362,7 @@ export const NavigationRail: React.FC = () => {
                 ) : (
                   <Moon className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />
                 )}
-                <span>{preferences.darkMode ? 'Light' : 'Dark'}</span>
+                <span>{preferences.darkMode ? '浅色' : '深色'}</span>
               </button>
 
               <button
@@ -424,22 +373,7 @@ export const NavigationRail: React.FC = () => {
                 className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-zinc-50 border border-zinc-200/80 text-[11px] font-medium text-zinc-700"
               >
                 <Search className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />
-                <span>Search</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setMobileMoreOpen(false);
-                  openSettingsTab('supabase');
-                }}
-                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-zinc-50 border border-zinc-200/80 text-[11px] font-medium text-zinc-700"
-              >
-                {supabaseStatus === 'connected' ? (
-                  <Cloud className="w-4 h-4 text-emerald-600" strokeWidth={1.75} />
-                ) : (
-                  <CloudOff className="w-4 h-4 text-amber-600" strokeWidth={1.75} />
-                )}
-                <span>Sync</span>
+                <span>搜索</span>
               </button>
 
               <button
@@ -450,19 +384,9 @@ export const NavigationRail: React.FC = () => {
                 className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-zinc-50 border border-zinc-200/80 text-[11px] font-medium text-zinc-700"
               >
                 <Settings className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />
-                <span>Settings</span>
+                <span>设置</span>
               </button>
 
-              <button
-                onClick={() => {
-                  setMobileMoreOpen(false);
-                  setIsInstallModalOpen(true);
-                }}
-                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-blue-50/80 border border-blue-200/70 text-[11px] font-medium text-blue-700"
-              >
-                <Download className="w-4 h-4 text-blue-600" strokeWidth={1.75} />
-                <span>Install</span>
-              </button>
             </div>
           </div>
         </div>

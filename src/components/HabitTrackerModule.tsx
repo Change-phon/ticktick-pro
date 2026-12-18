@@ -14,6 +14,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { Habit, HabitLogEntry } from '../types';
 import { HABIT_ICON_KEYS, UiIcon } from './UiIcon';
+import { HABIT_MOOD_LABELS, habitUnitLabel } from '../utils/labels';
 
 interface HabitGoalPreset {
   id: string;
@@ -24,12 +25,12 @@ interface HabitGoalPreset {
 }
 
 const HABIT_GOAL_PRESETS: HabitGoalPreset[] = [
-  { id: 'glasses', label: 'Glasses', unit: 'glasses', defaultTarget: 8, example: '8 glasses/day' },
-  { id: 'mins', label: 'Minutes', unit: 'mins', defaultTarget: 30, example: '30 mins/day' },
-  { id: 'pages', label: 'Pages', unit: 'pages', defaultTarget: 20, example: '20 pages/day' },
-  { id: 'times', label: 'Times', unit: 'times', defaultTarget: 3, example: '3 times/day' },
-  { id: 'ml', label: 'Water (ml)', unit: 'ml', defaultTarget: 2000, example: '2000 ml/day' },
-  { id: 'steps', label: 'Steps', unit: 'steps', defaultTarget: 10000, example: '10k steps/day' },
+  { id: 'glasses', label: '杯数', unit: 'glasses', defaultTarget: 8, example: '每天 8 杯' },
+  { id: 'mins', label: '分钟', unit: 'mins', defaultTarget: 30, example: '每天 30 分钟' },
+  { id: 'pages', label: '页数', unit: 'pages', defaultTarget: 20, example: '每天 20 页' },
+  { id: 'times', label: '次数', unit: 'times', defaultTarget: 3, example: '每天 3 次' },
+  { id: 'ml', label: '饮水（毫升）', unit: 'ml', defaultTarget: 2000, example: '每天 2000 毫升' },
+  { id: 'steps', label: '步数', unit: 'steps', defaultTarget: 10000, example: '每天 10000 步' },
 ];
 
 function getHabitStep(targetValue: number, unit: string): number {
@@ -167,7 +168,7 @@ export const HabitTrackerModule: React.FC = () => {
     if (editingHabitId) {
       updateHabit(editingHabitId, {
         name: name.trim(),
-        quote: quote.trim() || 'Small daily improvements lead to lasting compound results.',
+        quote: quote.trim() || '每天一点小进步，久而久之就会带来显著改变。',
         icon,
         color,
         section,
@@ -180,7 +181,7 @@ export const HabitTrackerModule: React.FC = () => {
     } else {
       addHabit({
         name: name.trim(),
-        quote: quote.trim() || 'Small daily improvements lead to lasting compound results.',
+        quote: quote.trim() || '每天一点小进步，久而久之就会带来显著改变。',
         icon,
         color,
         section,
@@ -202,10 +203,10 @@ export const HabitTrackerModule: React.FC = () => {
   };
 
   const sections: { id: Habit['section']; label: string; iconKey: string }[] = [
-    { id: 'morning', label: 'Morning Routine', iconKey: 'sunrise' },
-    { id: 'afternoon', label: 'Afternoon', iconKey: 'sun' },
-    { id: 'evening', label: 'Evening', iconKey: 'moon' },
-    { id: 'anytime', label: 'Anytime', iconKey: 'zap' },
+    { id: 'morning', label: '早晨习惯', iconKey: 'sunrise' },
+    { id: 'afternoon', label: '下午', iconKey: 'sun' },
+    { id: 'evening', label: '晚上', iconKey: 'moon' },
+    { id: 'anytime', label: '随时', iconKey: 'zap' },
   ];
 
   return (
@@ -216,10 +217,10 @@ export const HabitTrackerModule: React.FC = () => {
           <div>
             <h1 className="text-base font-semibold text-zinc-900 flex items-center gap-2 tracking-tight">
               <Flame className="w-4 h-4 text-orange-500 shrink-0" strokeWidth={1.75} />
-              Habit Tracker ({habits.length}/299)
+              习惯打卡
             </h1>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Tap any day circle to check in or increment quantified goals (ml, pages, mins).
+              点击日期圆圈打卡。
             </p>
           </div>
           <button
@@ -237,7 +238,7 @@ export const HabitTrackerModule: React.FC = () => {
             }}
             className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} /> New Habit
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} /> 新建习惯
           </button>
         </div>
 
@@ -253,7 +254,7 @@ export const HabitTrackerModule: React.FC = () => {
             }`}
           >
             <Check className="w-3.5 h-3.5" />
-            <span>Today's Habits</span>
+            <span>今日习惯</span>
           </button>
           <button
             type="button"
@@ -264,7 +265,7 @@ export const HabitTrackerModule: React.FC = () => {
                 : 'text-zinc-500 hover:text-zinc-900'
             }`}
           >
-            <span>Weekly View</span>
+            <span>本周视图</span>
           </button>
         </div>
 
@@ -307,12 +308,12 @@ export const HabitTrackerModule: React.FC = () => {
                               {habit.name}
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-mono-num font-medium text-orange-500">
                                 <Flame className="w-3 h-3 fill-orange-500" />
-                                {streak}d
+                                {streak} 天
                               </span>
                             </div>
                             <div className="text-[11px] text-zinc-400 truncate mt-0.5 font-mono-num">
                               {habit.goalType === 'quantified'
-                                ? `Logged: ${todayLog?.value || 0}/${habit.targetValue} ${habit.unit}`
+                                 ? `已记录：${todayLog?.value || 0}/${habit.targetValue} ${habitUnitLabel(habit.unit)}`
                                 : habit.quote}
                             </div>
                           </div>
@@ -325,7 +326,7 @@ export const HabitTrackerModule: React.FC = () => {
                               e.stopPropagation();
                               setLogModalTarget({ habitId: habit.id, dateStr: todayStr });
                             }}
-                            title="Log Reflection"
+                            title="记录感想"
                             className="p-2 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100"
                           >
                             <MessageSquarePlus className="w-4 h-4" strokeWidth={1.75} />
@@ -374,11 +375,11 @@ export const HabitTrackerModule: React.FC = () => {
           {/* Left Fixed Habit Column (Never scrolls horizontally) */}
           <div
             data-testid="habit-weekly-left-column"
-            className="w-[148px] sm:w-[220px] md:flex-1 shrink-0 border-r border-zinc-100 bg-white select-none z-10 shadow-[6px_0_16px_-10px_rgba(9,9,11,0.07)] sm:shadow-none"
+            className="w-[148px] sm:w-[220px] md:flex-1 shrink-0 border-r border-zinc-100 bg-transparent select-none z-10 shadow-[6px_0_16px_-10px_rgba(9,9,11,0.07)] sm:shadow-none"
           >
-            <div className="h-[52px] px-3 sm:px-4 flex items-center justify-between bg-zinc-50/70 border-b border-zinc-100">
+            <div className="h-[58px] px-3 sm:px-4 flex items-center justify-between bg-zinc-50/70 border-b border-zinc-100">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                Habits
+                习惯
               </span>
               <span className="text-[10px] font-mono-num font-medium text-zinc-400 bg-zinc-200/60 px-1.5 py-0.5 rounded-md">
                 {habits.length}
@@ -392,7 +393,7 @@ export const HabitTrackerModule: React.FC = () => {
 
                 return (
                   <div key={sec.id}>
-                    <div className="h-6 px-3 sm:px-4 bg-zinc-50/60 border-b border-zinc-100/80 text-[9px] font-semibold uppercase tracking-widest text-zinc-400 flex items-center">
+                    <div className="h-7 px-3 sm:px-4 bg-zinc-50/60 border-b border-zinc-100/80 text-[9px] font-semibold uppercase tracking-widest text-zinc-400 flex items-center">
                       <span className="truncate">{sec.label}</span>
                     </div>
                     {secHabits.map((habit) => {
@@ -403,7 +404,7 @@ export const HabitTrackerModule: React.FC = () => {
                         <div
                           key={habit.id}
                           onClick={() => setSelectedHabitId(habit.id)}
-                          className={`h-[52px] px-2.5 sm:px-4 flex items-center gap-2 sm:gap-3 border-b border-zinc-100/80 cursor-pointer transition-colors duration-150 ${
+                          className={`h-[58px] px-2.5 sm:px-4 flex items-center gap-2 sm:gap-3 border-b border-zinc-100/80 cursor-pointer transition-colors duration-150 ${
                             isSelected ? 'bg-blue-50/40' : 'hover:bg-zinc-50/80'
                           }`}
                         >
@@ -414,17 +415,17 @@ export const HabitTrackerModule: React.FC = () => {
                             <UiIcon name={habit.icon} className="w-3.5 h-3.5" />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <div className="text-[12px] font-medium text-zinc-900 truncate leading-snug">
+                            <div className="text-sm font-medium text-zinc-900 truncate leading-snug">
                               {habit.name}
                             </div>
                             <div className="text-[10px] text-zinc-400 truncate font-mono-num flex items-center gap-1 leading-none mt-0.5">
                               <span className="inline-flex items-center gap-0.5 text-orange-500 font-medium shrink-0">
                                 <Flame className="w-2.5 h-2.5 fill-orange-500" />
-                                {streak}d
+                                {streak} 天
                               </span>
                               {habit.goalType === 'quantified' && (
                                 <span className="truncate text-zinc-400">
-                                  · {habit.targetValue} {habit.unit}
+                                  · {habit.targetValue} {habitUnitLabel(habit.unit)}
                                 </span>
                               )}
                             </div>
@@ -445,7 +446,7 @@ export const HabitTrackerModule: React.FC = () => {
             className="overflow-x-auto flex-1 md:flex-none touch-pan-x no-scrollbar"
           >
             <div className="min-w-[316px] sm:min-w-[336px]">
-              <div className="h-[52px] grid grid-cols-[repeat(6,44px)_52px] sm:grid-cols-[repeat(6,46px)_60px] items-center bg-zinc-50/70 border-b border-zinc-100 text-[11px] font-medium text-zinc-500">
+              <div className="h-[58px] grid grid-cols-[repeat(6,44px)_52px] sm:grid-cols-[repeat(6,46px)_60px] items-center bg-zinc-50/70 border-b border-zinc-100 text-[11px] font-medium text-zinc-500">
                 {last7Days.map((d) => {
                   const dStr = format(d, 'yyyy-MM-dd');
                   const isTodayCol = dStr === todayStr;
@@ -466,7 +467,7 @@ export const HabitTrackerModule: React.FC = () => {
                             : 'text-[9px] uppercase tracking-wider text-zinc-400'
                         }
                       >
-                        {isTodayCol ? 'Today' : format(d, 'EEE')}
+                        {isTodayCol ? '今天' : format(d, 'EEE')}
                       </div>
                       <div
                         className={`font-mono-num text-[11px] leading-tight mt-0.5 ${
@@ -496,7 +497,7 @@ export const HabitTrackerModule: React.FC = () => {
                           <div
                             key={habit.id}
                             onClick={() => setSelectedHabitId(habit.id)}
-                            className={`h-[52px] grid grid-cols-[repeat(6,44px)_52px] sm:grid-cols-[repeat(6,46px)_60px] items-stretch border-b border-zinc-100/80 cursor-pointer transition-colors duration-150 ${
+                            className={`h-[58px] grid grid-cols-[repeat(6,44px)_52px] sm:grid-cols-[repeat(6,46px)_60px] items-stretch border-b border-zinc-100/80 cursor-pointer transition-colors duration-150 ${
                               isSelected ? 'bg-blue-50/40' : 'hover:bg-zinc-50/80'
                             }`}
                           >
@@ -533,10 +534,10 @@ export const HabitTrackerModule: React.FC = () => {
                                     }}
                                     title={
                                       isSkipped
-                                        ? 'Rest / Skip day (streak preserved) — click to check in or right-click to clear'
+                                        ? '休息日（连续记录保留）——点击打卡或右键清除'
                                         : entry
-                                          ? `${entry.value}/${habit.targetValue} ${habit.unit} (right-click to mark Rest day)`
-                                          : 'Click to check in, right-click to mark Rest day'
+                                          ? `${entry.value}/${habit.targetValue} ${habitUnitLabel(habit.unit)}（右键标记为休息日）`
+                                          : '点击打卡，右键标记为休息日'
                                     }
                                     style={{
                                       backgroundColor: isCompleted
@@ -598,8 +599,8 @@ export const HabitTrackerModule: React.FC = () => {
           {/* PC Left-Edge Drag Resize Handle */}
           <div
             onMouseDown={handleMouseDownResize}
-            title="Drag to resize right inspector (280px – 680px)"
-            aria-label="Resize Habit Inspector"
+            title="拖动调整右侧面板宽度（280px – 680px）"
+            aria-label="调整习惯详情面板宽度"
             className="hidden lg:flex absolute inset-y-0 left-0 w-2 cursor-col-resize items-center justify-center group z-20 hover:bg-blue-500/10"
           >
             <div
@@ -625,21 +626,21 @@ export const HabitTrackerModule: React.FC = () => {
             <div className="flex items-center gap-1 shrink-0">
               <button
                 onClick={() => openEditHabitModal(selectedHabit)}
-                title="Edit Habit"
+                title="编辑习惯"
                 className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200/60"
               >
                 <Pencil className="w-4 h-4" strokeWidth={1.75} />
               </button>
               <button
                 onClick={() => deleteHabit(selectedHabit.id)}
-                title="Delete Habit"
+                title="删除习惯"
                 className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50"
               >
                 <Trash2 className="w-4 h-4" strokeWidth={1.75} />
               </button>
               <button
                 onClick={() => setSelectedHabitId(null)}
-                title="Close Inspector"
+                title="关闭详情"
                 className="lg:hidden p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200/60"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} />
@@ -649,63 +650,63 @@ export const HabitTrackerModule: React.FC = () => {
 
           {/* Stats Grid */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-xl bg-white border border-zinc-200/80">
+            <div className="p-3.5 rounded-xl surface-card border border-zinc-200/80">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                Current Streak
+                当前连续
               </div>
               <div className="text-xl font-bold font-mono-num text-zinc-900 mt-1 flex items-center gap-1.5">
                 <Flame className="w-4 h-4 text-orange-500 fill-orange-500" />
-                {calculateStreak(selectedHabit)} Days
+                {calculateStreak(selectedHabit)} 天
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-white border border-zinc-200/80">
+            <div className="p-3.5 rounded-xl surface-card border border-zinc-200/80">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                {selectedHabit.frequencyType === 'weekly_count' ? 'Weekly Goal' : 'Total Check-ins'}
+                 {selectedHabit.frequencyType === 'weekly_count' ? '本周目标' : '累计打卡'}
               </div>
               <div className="text-xl font-bold font-mono-num text-emerald-600 mt-1 flex items-center gap-1.5">
                 <Award className="w-4 h-4" strokeWidth={1.75} />
                 {selectedHabit.frequencyType === 'weekly_count'
-                  ? `${getWeeklyCompletedCount(selectedHabit)}/${selectedHabit.frequencyCount || 7} this wk`
-                  : `${Object.values(selectedHabit.logs).filter((l) => l.completed).length} Days`}
+                  ? `本周 ${getWeeklyCompletedCount(selectedHabit)}/${selectedHabit.frequencyCount || 7}`
+                  : `${Object.values(selectedHabit.logs).filter((l) => l.completed).length} 天`}
               </div>
             </div>
           </div>
 
           {/* Add Mood & Thought Log for Today */}
-          <div className="p-4 rounded-xl bg-white border border-zinc-200/80 space-y-3">
+          <div className="p-4 rounded-xl surface-card border border-zinc-200/80 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5 font-mono-num">
                 <Sparkles className="w-3.5 h-3.5 text-zinc-600" strokeWidth={1.75} />
-                Today ({todayStr})
+                今天（{todayStr}）
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => toggleHabitSkip(selectedHabit.id, todayStr)}
-                  title="Mark today as a Rest/Skip day without breaking your streak"
+                  title="把今天标记为休息日，连续记录不中断"
                   className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border transition-colors ${
                     selectedHabit.logs[todayStr]?.skipped
                       ? 'bg-amber-100 border-amber-300 text-amber-800'
                       : 'bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-amber-50 hover:text-amber-700'
                   }`}
                 >
-                  {selectedHabit.logs[todayStr]?.skipped ? 'Rest Day ✓' : 'Rest Day'}
+                  {selectedHabit.logs[todayStr]?.skipped ? '休息日 ✓' : '休息日'}
                 </button>
                 {selectedHabit.logs[todayStr] && (
                   <button
                     type="button"
                     onClick={() => deleteHabitLog(selectedHabit.id, todayStr)}
-                    title="Remove today's check-in"
+                    title="移除今日打卡"
                     className="text-[11px] text-rose-600 font-semibold hover:text-rose-700 flex items-center gap-1"
                   >
-                    <Trash2 className="w-3 h-3" strokeWidth={1.75} /> Remove
+                    <Trash2 className="w-3 h-3" strokeWidth={1.75} /> 移除
                   </button>
                 )}
                 <button
                   onClick={() => setLogModalTarget({ habitId: selectedHabit.id, dateStr: todayStr })}
                   className="text-[11px] text-zinc-700 font-semibold hover:text-zinc-900 flex items-center gap-1"
                 >
-                  <MessageSquarePlus className="w-3 h-3" strokeWidth={1.75} /> Log Reflection
+                  <MessageSquarePlus className="w-3 h-3" strokeWidth={1.75} /> 记录感想
                 </button>
               </div>
             </div>
@@ -721,14 +722,14 @@ export const HabitTrackerModule: React.FC = () => {
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-xs font-mono-num">
                       <span className="text-zinc-700 font-semibold">
-                        {currentVal} / {selectedHabit.targetValue} {selectedHabit.unit}
+                        {currentVal} / {selectedHabit.targetValue} {habitUnitLabel(selectedHabit.unit)}
                       </span>
                       <span
                         className={`text-[11px] font-semibold ${
                           isGoalMet ? 'text-emerald-600' : 'text-zinc-500'
                         }`}
                       >
-                        {pct}% {isGoalMet ? '• Goal Reached ✓' : ''}
+                        {pct}% {isGoalMet ? '· 已达成 ✓' : ''}
                       </span>
                     </div>
 
@@ -748,7 +749,7 @@ export const HabitTrackerModule: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => toggleHabitDate(selectedHabit.id, todayStr, -step)}
-                          title={`Subtract ${step} ${selectedHabit.unit}`}
+                          title={`减少 ${step} ${habitUnitLabel(selectedHabit.unit)}`}
                           className="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 text-[11px] font-mono-num font-semibold"
                         >
                           -{step}
@@ -759,7 +760,7 @@ export const HabitTrackerModule: React.FC = () => {
                         onClick={() => toggleHabitDate(selectedHabit.id, todayStr, step)}
                         className="flex-1 py-1.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-mono-num font-semibold"
                       >
-                        + Add {step} {selectedHabit.unit}
+                        + 记录 {step} {habitUnitLabel(selectedHabit.unit)}
                       </button>
                       {!isGoalMet && (
                         <button
@@ -773,7 +774,7 @@ export const HabitTrackerModule: React.FC = () => {
                           }
                           className="py-1.5 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-[11px] font-semibold"
                         >
-                          Complete All
+                          全部完成
                         </button>
                       )}
                     </div>
@@ -791,10 +792,10 @@ export const HabitTrackerModule: React.FC = () => {
               >
                 {selectedHabit.logs[todayStr]?.completed ? (
                   <>
-                    <Check className="w-3.5 h-3.5 stroke-[2.5]" /> Completed Today
+                    <Check className="w-3.5 h-3.5 stroke-[2.5]" /> 今日已完成
                   </>
                 ) : (
-                  'Mark Today Complete'
+                  '标记今日完成'
                 )}
               </button>
             )}
@@ -822,7 +823,7 @@ export const HabitTrackerModule: React.FC = () => {
                 <>
                   <div className="flex items-center justify-between">
                     <h3 className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                      Habit Logs • Today & Yesterday ({recentHabitLogs.length})
+                      习惯记录 · 今天与昨天（{recentHabitLogs.length}）
                     </h3>
                     {Object.keys(selectedHabit.logs).length > 0 && (
                       <button
@@ -830,7 +831,7 @@ export const HabitTrackerModule: React.FC = () => {
                         onClick={() => clearHabitLogs(selectedHabit.id)}
                         className="text-[10px] font-semibold text-rose-600 hover:text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-50"
                       >
-                        Clear History
+                         清空历史
                       </button>
                     )}
                   </div>
@@ -840,9 +841,9 @@ export const HabitTrackerModule: React.FC = () => {
                     <div className="inline-flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70">
                       {(
                         [
-                          ['both', 'Both'],
-                          ['today', 'Today'],
-                          ['yesterday', 'Yesterday'],
+                          ['both', '全部'],
+                          ['today', '今天'],
+                          ['yesterday', '昨天'],
                         ] as const
                       ).map(([id, label]) => (
                         <button
@@ -861,48 +862,48 @@ export const HabitTrackerModule: React.FC = () => {
                     </div>
 
                     <select
-                      aria-label="Filter habit logs by mood"
+                      aria-label="按心情筛选习惯记录"
                       value={habitMoodFilter}
                       onChange={(e) => setHabitMoodFilter(e.target.value as typeof habitMoodFilter)}
                       className="text-[10px] font-semibold px-2 py-1 rounded-lg border border-zinc-200/80 bg-white text-zinc-700 focus:outline-none"
                     >
-                      <option value="all">All Moods</option>
-                      <option value="great">Great</option>
-                      <option value="good">Good</option>
-                      <option value="neutral">Neutral</option>
-                      <option value="tired">Tired</option>
+                      <option value="all">全部心情</option>
+                      <option value="great">很棒</option>
+                      <option value="good">不错</option>
+                      <option value="neutral">平静</option>
+                      <option value="tired">疲惫</option>
                     </select>
                   </div>
 
                   {filteredLogs.length === 0 ? (
-                    <div className="text-center py-6 text-xs text-zinc-400 bg-white rounded-xl border border-zinc-200/70">
-                      No logs for {habitLogRange === 'today' ? 'today' : habitLogRange === 'yesterday' ? 'yesterday' : 'today or yesterday'}.
+                    <div className="text-center py-6 text-xs text-zinc-400 surface-card rounded-xl border border-zinc-200/70">
+                      暂无{habitLogRange === 'today' ? '今天' : habitLogRange === 'yesterday' ? '昨天' : '今天或昨天'}的记录。
                     </div>
                   ) : (
                     filteredLogs.map(([dateKey, log]) => (
                       <div
                         key={dateKey}
-                        className="group p-3 rounded-xl bg-white border border-zinc-200/80 text-xs space-y-1"
+                        className="group p-3 rounded-xl surface-card border border-zinc-200/80 text-xs space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono-num font-semibold text-zinc-700">
-                            {dateKey === todayStr ? `Today (${dateKey})` : `Yesterday (${dateKey})`}
+                            {dateKey === todayStr ? `今天（${dateKey}）` : `昨天（${dateKey}）`}
                           </span>
                           <div className="flex items-center gap-1.5">
                             {log.skipped ? (
                               <span className="text-[11px] font-mono-num px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
-                                Rest Day
+                                休息日
                               </span>
                             ) : (
                               <span className="text-[11px] font-mono-num px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-700 font-medium capitalize">
-                                {log.value} {selectedHabit.unit} • {log.mood || 'great'}
+                                {log.value} {habitUnitLabel(selectedHabit.unit)} · {HABIT_MOOD_LABELS[log.mood || 'great'] ?? (log.mood || 'great')}
                               </span>
                             )}
                             <button
                               type="button"
                               onClick={() => deleteHabitLog(selectedHabit.id, dateKey)}
-                              title={`Delete habit log for ${dateKey}`}
-                              aria-label={`Delete habit log ${dateKey}`}
+                               title={`删除 ${dateKey} 的习惯记录`}
+                               aria-label={`删除 ${dateKey} 的习惯记录`}
                               className="p-1 rounded hover:bg-rose-50 text-zinc-400 hover:text-rose-600"
                             >
                               <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -932,23 +933,23 @@ export const HabitTrackerModule: React.FC = () => {
             className="surface-floating bg-white rounded-xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 space-y-4 animate-modal"
           >
             <h3 className="text-sm font-semibold text-zinc-900">
-              {editingHabitId ? 'Edit Habit' : 'Create New Habit'}
+              {editingHabitId ? '编辑习惯' : '新建习惯'}
             </h3>
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1">Habit Name</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1">习惯名称</label>
               <input
                 type="text"
                 required
                 autoFocus
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Practice Guitar 20m"
+                placeholder="例如：练吉他 20 分钟"
                 className="w-full px-3 py-2 text-xs rounded-lg border border-zinc-300 focus:outline-none focus:border-zinc-900"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1.5">Icon</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1.5">图标</label>
               <div className="flex flex-wrap gap-1.5">
                 {HABIT_ICON_KEYS.map((item) => (
                   <button
@@ -970,27 +971,27 @@ export const HabitTrackerModule: React.FC = () => {
 
             <div>
               <label className="block text-xs font-medium text-zinc-600 mb-1">
-                Motivational Quote
+                激励语
               </label>
               <input
                 type="text"
                 value={quote}
                 onChange={(e) => setQuote(e.target.value)}
-                placeholder="Why does this habit matter to you?"
+                placeholder="这个习惯对你为什么重要？"
                 className="w-full px-3 py-2 text-xs rounded-lg border border-zinc-300 focus:outline-none focus:border-zinc-900"
               />
             </div>
 
             {/* Time of Day */}
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1.5">Time of Day</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1.5">时间段</label>
               <div className="grid grid-cols-4 gap-1.5 bg-zinc-100 p-1 rounded-lg border border-zinc-200/70">
                 {(
                   [
-                    ['morning', 'Morning'],
-                    ['afternoon', 'Afternoon'],
-                    ['evening', 'Evening'],
-                    ['anytime', 'Anytime'],
+                     ['morning', '早晨'],
+                     ['afternoon', '下午'],
+                     ['evening', '晚上'],
+                     ['anytime', '随时'],
                   ] as const
                 ).map(([secId, secLabel]) => (
                   <button
@@ -1013,7 +1014,7 @@ export const HabitTrackerModule: React.FC = () => {
             {/* Flexible Frequency Target (Daily vs X days/week) */}
             <div className="space-y-2">
               <label className="block text-xs font-medium text-zinc-600">
-                Frequency Goal
+                频率目标
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -1028,7 +1029,7 @@ export const HabitTrackerModule: React.FC = () => {
                       : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
                   }`}
                 >
-                  Every Day (7x/wk)
+                  每天（每周 7 天）
                 </button>
                 <button
                   type="button"
@@ -1042,7 +1043,7 @@ export const HabitTrackerModule: React.FC = () => {
                       : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
                   }`}
                 >
-                  Flexible (X days/wk)
+                  灵活（每周 X 天）
                 </button>
               </div>
               {frequencyType === 'weekly_count' && (
@@ -1058,7 +1059,7 @@ export const HabitTrackerModule: React.FC = () => {
                           : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100'
                       }`}
                     >
-                      {cnt}x
+                      {cnt} 天
                     </button>
                   ))}
                 </div>
@@ -1067,7 +1068,7 @@ export const HabitTrackerModule: React.FC = () => {
 
             <div className="space-y-2.5">
               <label className="block text-xs font-medium text-zinc-600">
-                How do you want to track it?
+                想怎么记录？
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -1080,7 +1081,7 @@ export const HabitTrackerModule: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-zinc-900">Simple Check-in</span>
+                    <span className="text-xs font-semibold text-zinc-900">简单打卡</span>
                     <span
                       className={`w-4 h-4 rounded-full flex items-center justify-center border ${
                         goalType === 'check'
@@ -1092,7 +1093,7 @@ export const HabitTrackerModule: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-[11px] text-zinc-500 mt-0.5">
-                    Done or Not Done (1 tap/day)
+                    完成或未完成（每天一次）
                   </p>
                 </button>
 
@@ -1112,7 +1113,7 @@ export const HabitTrackerModule: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-zinc-900">Count / Measure</span>
+                    <span className="text-xs font-semibold text-zinc-900">计数 / 计量</span>
                     <span
                       className={`w-4 h-4 rounded-full flex items-center justify-center border ${
                         goalType === 'quantified'
@@ -1124,7 +1125,7 @@ export const HabitTrackerModule: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-[11px] text-zinc-500 mt-0.5">
-                    Glasses, mins, pages, steps...
+                    杯、分钟、页、步数…
                   </p>
                 </button>
               </div>
@@ -1132,40 +1133,36 @@ export const HabitTrackerModule: React.FC = () => {
               {goalType === 'quantified' && (
                 <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-3">
                   <div>
-                    <div className="text-[11px] font-semibold text-zinc-600 mb-1.5">
-                      1. Pick a Unit Preset
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {HABIT_GOAL_PRESETS.map((preset) => {
-                        const isSelected = unit === preset.unit;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => {
-                              setUnit(preset.unit);
-                              setTargetValue(preset.defaultTarget);
-                            }}
-                            className={`px-2.5 py-1.5 rounded-[6px] border text-left transition-all ${
-                              isSelected
-                                ? 'bg-zinc-900 text-white border-zinc-900 shadow-2xs'
-                                : 'bg-white text-zinc-700 border-zinc-200/90 hover:bg-zinc-100'
-                            }`}
-                          >
-                            <div className="text-[11px] font-semibold leading-tight">
-                              {preset.label}
-                            </div>
-                            <div
-                              className={`text-[10px] font-mono-num mt-0.5 ${
-                                isSelected ? 'text-zinc-300' : 'text-zinc-400'
-                              }`}
-                            >
-                              {preset.example}
-                            </div>
-                          </button>
+                    <label
+                      htmlFor="habit-unit-preset-select"
+                      className="block text-[11px] font-semibold text-zinc-600 mb-1.5"
+                    >
+                      1. 选择单位预设
+                    </label>
+                    <select
+                      id="habit-unit-preset-select"
+                      value={
+                        HABIT_GOAL_PRESETS.some((preset) => preset.unit === unit) ? unit : ''
+                      }
+                      onChange={(event) => {
+                        const preset = HABIT_GOAL_PRESETS.find(
+                          (item) => item.unit === event.target.value
                         );
-                      })}
-                    </div>
+                        if (!preset) return;
+                        setUnit(preset.unit);
+                        setTargetValue(preset.defaultTarget);
+                      }}
+                      className="w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white text-xs font-medium text-zinc-700 focus:outline-none focus:border-zinc-900"
+                    >
+                      <option value="" disabled>
+                        选择单位预设…
+                      </option>
+                      {HABIT_GOAL_PRESETS.map((preset) => (
+                        <option key={preset.id} value={preset.unit}>
+                          {preset.label} · {preset.example}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
@@ -1173,7 +1170,7 @@ export const HabitTrackerModule: React.FC = () => {
                       htmlFor="habit-daily-target-input"
                       className="block text-[11px] font-semibold text-zinc-600 mb-1.5"
                     >
-                      2. Set Daily Target ({unit}/day)
+                      2. 设置每日目标（{habitUnitLabel(unit)}/天）
                     </label>
                     <div className="flex items-center gap-2">
                       <button
@@ -1196,7 +1193,7 @@ export const HabitTrackerModule: React.FC = () => {
                           className="w-full px-3 py-1.5 pr-16 text-xs font-semibold rounded-lg border border-zinc-300 bg-white font-mono-num focus:outline-none focus:border-zinc-900"
                         />
                         <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-400 pointer-events-none">
-                          {unit}/day
+                          {habitUnitLabel(unit)}/天
                         </span>
                       </div>
                       <button
@@ -1217,19 +1214,19 @@ export const HabitTrackerModule: React.FC = () => {
               {/* Clear Live Tracking Preview */}
               <div className="px-3 py-2 rounded-lg bg-zinc-100/80 border border-zinc-200/70 text-[11px] text-zinc-600 flex items-center justify-between gap-2">
                 <span>
-                  <strong className="text-zinc-800">Preview:</strong>{' '}
+                  <strong className="text-zinc-800">预览：</strong>{' '}
                   {goalType === 'check'
-                    ? '1 tap on the circle marks the day 100% complete ✓'
-                    : `Goal: ${targetValue} ${unit}/day • Each tap adds +${getHabitStep(
+                    ? '点击一次圆圈即完成当天目标 ✓'
+                    : `目标：每天 ${targetValue} ${habitUnitLabel(unit)} · 每次点击增加 ${getHabitStep(
                         targetValue,
                         unit
-                      )} ${unit}`}
+                      )} ${habitUnitLabel(unit)}`}
                 </span>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1.5">Accent Color</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1.5">主题色</label>
               <div className="flex gap-2">
                 {['#10b981', '#0ea5e9', '#6366f1', '#f59e0b', '#ec4899', '#ef4444'].map((c) => (
                   <button
@@ -1251,13 +1248,13 @@ export const HabitTrackerModule: React.FC = () => {
                 onClick={() => setShowNewModal(false)}
                 className="px-3 py-1.5 rounded-lg text-xs text-zinc-600 hover:bg-zinc-100"
               >
-                Cancel
+                取消
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800"
               >
-                {editingHabitId ? 'Save Changes' : 'Create Habit'}
+                {editingHabitId ? '保存修改' : '创建习惯'}
               </button>
             </div>
           </form>
@@ -1286,27 +1283,27 @@ export const HabitTrackerModule: React.FC = () => {
             }}
             className="surface-floating rounded-xl w-full max-w-sm p-5 space-y-3 animate-modal"
           >
-            <h3 className="text-sm font-semibold text-zinc-900">Habit Check-in Reflection</h3>
+            <h3 className="text-sm font-semibold text-zinc-900">习惯打卡感想</h3>
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1">How did it feel?</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1">感觉如何？</label>
               <select
                 value={logMood}
                 onChange={(e) => setLogMood(e.target.value as HabitLogEntry['mood'])}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-zinc-300 bg-white"
               >
-                <option value="great">Great / Energized</option>
-                <option value="good">Good / Steady</option>
-                <option value="neutral">Neutral</option>
-                <option value="tired">Tired</option>
+                <option value="great">很棒 / 精力充沛</option>
+                <option value="good">不错 / 状态平稳</option>
+                <option value="neutral">平静</option>
+                <option value="tired">疲惫</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1">Journal Note</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1">随笔</label>
               <textarea
                 rows={3}
                 value={logNote}
                 onChange={(e) => setLogNote(e.target.value)}
-                placeholder="Write a quick reflection on your streak..."
+                placeholder="写下一点今天的感想…"
                 className="w-full p-2.5 text-xs rounded-lg border border-zinc-300 focus:outline-none focus:border-zinc-900"
               />
             </div>
@@ -1316,13 +1313,13 @@ export const HabitTrackerModule: React.FC = () => {
                 onClick={() => setLogModalTarget(null)}
                 className="px-3 py-1.5 rounded-lg text-xs text-zinc-600 hover:bg-zinc-100"
               >
-                Cancel
+                取消
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800"
               >
-                Save Check-in
+                保存打卡
               </button>
             </div>
           </form>

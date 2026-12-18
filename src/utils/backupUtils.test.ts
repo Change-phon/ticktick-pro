@@ -59,15 +59,15 @@ describe('backupUtils JSON & CSV portability', () => {
   });
 
   it('throws on invalid JSON or non-backup payloads', () => {
-    expect(() => parseWorkspaceBackup('{not-json')).toThrow(/Invalid JSON/i);
-    expect(() => parseWorkspaceBackup('{"foo": "bar"}')).toThrow(/recognizable/i);
+    expect(() => parseWorkspaceBackup('{not-json')).toThrow(/JSON/);
+    expect(() => parseWorkspaceBackup('{"foo": "bar"}')).toThrow(/可识别/);
   });
 
   it('exports tasks to RFC 4180 CSV with proper escaping and excludes trashed tasks', () => {
     const trashed: Task = { ...sampleTask, id: 't-trash', status: 'trash', title: 'Hidden' };
     const csv = tasksToCsv([sampleTask, trashed], [sampleList]);
     expect(csv).toContain('"Prepare ""Q4"", Report"');
-    expect(csv).toContain('Work,todo,High,2026-11-25,09:30,finance; urgent');
+    expect(csv).toContain('Work,待办,高,2026-11-25,09:30,finance; urgent');
     expect(csv).not.toContain('t-trash');
   });
 });

@@ -35,7 +35,7 @@ export const ActiveReminderModal: React.FC = () => {
             </div>
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 font-mono-num flex items-center gap-1">
-                {reminderLabel || 'Reminder'} • {triggeredAt}
+                {reminderLabel || '提醒'} • {triggeredAt}
               </span>
               <h3
                 id="reminder-title"
@@ -47,7 +47,7 @@ export const ActiveReminderModal: React.FC = () => {
           </div>
           <button
             onClick={dismissActiveReminder}
-            aria-label="Dismiss alert"
+            aria-label="关闭提醒"
             className="p-1 rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
           >
             <X className="w-4 h-4" />
@@ -59,7 +59,7 @@ export const ActiveReminderModal: React.FC = () => {
           <div className="flex items-center justify-between text-zinc-600">
             <span className="flex items-center gap-1 font-mono-num">
               <Clock className="w-3.5 h-3.5 text-zinc-400" />
-              Due: {task.dueDate || 'Today'} {task.startTime ? `@ ${task.startTime}` : ''}
+              截止：{task.dueDate || '今天'} {task.startTime ? `@ ${task.startTime}` : ''}
             </span>
             <span
               className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
@@ -70,13 +70,13 @@ export const ActiveReminderModal: React.FC = () => {
                     : 'bg-blue-100 text-blue-700'
               }`}
             >
-              P{task.priority || 0}
+              优先级 {task.priority || 0}
             </span>
           </div>
 
           {isConstant && (
             <p className="text-[11px] font-medium text-rose-700 pt-1">
-              ⚡ Constant Reminder active — chimes every 25s until snoozed or marked complete.
+              ⚡ 持续提醒已开启：每 25 秒响铃一次，直到稍后提醒或标记完成。
             </p>
           )}
         </div>
@@ -92,7 +92,7 @@ export const ActiveReminderModal: React.FC = () => {
             className="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs"
           >
             <Check className="w-4 h-4 stroke-[2.5]" />
-            Mark Task Complete
+            标记为已完成
           </button>
 
           <div className="grid grid-cols-3 gap-2">
@@ -102,7 +102,7 @@ export const ActiveReminderModal: React.FC = () => {
               className="py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 flex items-center justify-center gap-1"
             >
               <RotateCcw className="w-3 h-3" />
-              5m
+              5 分钟后
             </button>
             <button
               type="button"
@@ -110,14 +110,14 @@ export const ActiveReminderModal: React.FC = () => {
               className="py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 flex items-center justify-center gap-1"
             >
               <RotateCcw className="w-3 h-3" />
-              15m
+              15 分钟后
             </button>
             <button
               type="button"
               onClick={dismissActiveReminder}
               className="py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-500"
             >
-              Dismiss
+              忽略
             </button>
           </div>
         </div>

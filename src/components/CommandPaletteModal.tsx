@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
+import { format, parseISO } from 'date-fns';
 import {
   BarChart3,
   Calendar,
   CheckSquare,
-  Cloud,
   Download,
   Flame,
   Grid2X2,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { parseNaturalLanguageTask } from '../utils/nlpParser';
+import { HABIT_SECTION_LABELS } from '../utils/labels';
 
 export const CommandPaletteModal: React.FC = () => {
   const {
@@ -34,7 +35,6 @@ export const CommandPaletteModal: React.FC = () => {
     openSettingsTab,
     setPomoMode,
     setPomoRunning,
-    syncWorkspaceToSupabase,
     exportBackupJson,
     exportTasksCsv,
     preferences,
@@ -83,8 +83,8 @@ export const CommandPaletteModal: React.FC = () => {
   const quickActions = useMemo(
     () => [
       {
-        label: preferences.darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-        keywords: 'dark mode light mode theme appearance night',
+        label: preferences.darkMode ? '切换到浅色模式' : '切换到深色模式',
+        keywords: '深色模式 浅色模式 主题 外观 夜间 dark mode light mode theme appearance night',
         icon: preferences.darkMode ? (
           <Sun className="w-4 h-4 text-amber-500" strokeWidth={1.75} />
         ) : (
@@ -97,8 +97,8 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'Start Pomodoro Timer Now',
-        keywords: 'focus pomo timer start',
+        label: '立即开始番茄钟',
+        keywords: '专注 番茄钟 计时 开始 focus pomo timer start',
         icon: <Play className="w-4 h-4 text-rose-500" strokeWidth={1.75} />,
         shortcut: 'P S',
         action: () => {
@@ -109,8 +109,8 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'Start Stopwatch Now',
-        keywords: 'stopwatch timer focus start countup',
+        label: '立即开始秒表',
+        keywords: '秒表 计时 专注 开始 stopwatch timer focus start countup',
         icon: <Timer className="w-4 h-4 text-blue-600" strokeWidth={1.75} />,
         shortcut: 'S W',
         action: () => {
@@ -121,18 +121,8 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'Sync Cloud Now (Supabase)',
-        keywords: 'sync cloud database supabase push',
-        icon: <Cloud className="w-4 h-4 text-emerald-600" strokeWidth={1.75} />,
-        shortcut: 'S Y',
-        action: () => {
-          setIsCommandOpen(false);
-          void syncWorkspaceToSupabase();
-        },
-      },
-      {
-        label: 'Export Full Workspace Backup (JSON)',
-        keywords: 'export backup json download save',
+        label: '导出完整工作区备份（JSON）',
+        keywords: '导出 备份 下载 保存 export backup json download save',
         icon: <Download className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />,
         shortcut: 'E J',
         action: () => {
@@ -141,8 +131,8 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'Export Tasks Spreadsheet (CSV)',
-        keywords: 'export csv tasks spreadsheet download',
+        label: '导出任务表格（CSV）',
+        keywords: '导出 表格 任务 CSV export csv tasks spreadsheet download',
         icon: <Download className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />,
         shortcut: 'E C',
         action: () => {
@@ -151,8 +141,8 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'Go to Tasks Workspace',
-        keywords: 'tasks inbox todo list',
+        label: '前往任务工作区',
+        keywords: '任务 收集箱 待办 清单 tasks inbox todo list',
         icon: <CheckSquare className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />,
         shortcut: 'G T',
         action: () => {
@@ -161,8 +151,8 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'Go to Calendar (Month / Week / Day / Agenda)',
-        keywords: 'calendar schedule time block',
+        label: '前往日历（月 / 周 / 日 / 日程）',
+        keywords: '日历 日程 安排 时间块 calendar schedule time block',
         icon: <Calendar className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />,
         shortcut: 'G C',
         action: () => {
@@ -171,8 +161,8 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'Open Habit Tracker',
-        keywords: 'habits streak rest day routine',
+        label: '打开习惯打卡',
+        keywords: '习惯 连续打卡 休息日 日常 habits streak rest day routine',
         icon: <Flame className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />,
         shortcut: 'G H',
         action: () => {
@@ -181,8 +171,8 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'Switch to Eisenhower Matrix',
-        keywords: 'matrix quadrants urgent important',
+        label: '切换到艾森豪威尔矩阵',
+        keywords: '矩阵 四象限 紧急 重要 matrix quadrants urgent important',
         icon: <Grid2X2 className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />,
         shortcut: 'G M',
         action: () => {
@@ -191,8 +181,8 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'Open Countdowns & Templates Hub',
-        keywords: 'countdown milestone exam birthday',
+        label: '打开倒数日与模板中心',
+        keywords: '倒数日 里程碑 考试 生日 模板 countdown milestone exam birthday',
         icon: <Hourglass className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />,
         shortcut: 'G D',
         action: () => {
@@ -201,8 +191,8 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'View Productivity Statistics & Score',
-        keywords: 'stats analytics overview chart',
+        label: '查看效率统计与成就',
+        keywords: '统计 分析 概览 图表 成就分 stats analytics overview chart',
         icon: <BarChart3 className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />,
         shortcut: 'G S',
         action: () => {
@@ -211,13 +201,13 @@ export const CommandPaletteModal: React.FC = () => {
         },
       },
       {
-        label: 'Open Settings & Supabase Cloud Sync',
-        keywords: 'settings preferences themes supabase backup',
+        label: '打开设置',
+        keywords: '设置 偏好 主题 备份 settings preferences themes backup',
         icon: <Settings className="w-4 h-4 text-zinc-600" strokeWidth={1.75} />,
         shortcut: '⌘ ,',
         action: () => {
           setIsCommandOpen(false);
-          openSettingsTab('supabase');
+          openSettingsTab('general');
         },
       },
     ],
@@ -226,7 +216,6 @@ export const CommandPaletteModal: React.FC = () => {
       setPomoRunning,
       setActiveModule,
       setIsCommandOpen,
-      syncWorkspaceToSupabase,
       exportBackupJson,
       exportTasksCsv,
       openSettingsTab,
@@ -294,7 +283,7 @@ export const CommandPaletteModal: React.FC = () => {
                 handleQuickCreateFromQuery();
               }
             }}
-            placeholder="Search tasks, habits, countdowns, run quick actions, or type NLP task..."
+            placeholder="搜索任务、习惯、倒数日，执行快捷操作，或输入自然语言任务…"
             className="flex-1 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
           />
           <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 font-mono text-[10px] text-zinc-500">
@@ -314,7 +303,7 @@ export const CommandPaletteModal: React.FC = () => {
               onClick={handleQuickCreateFromQuery}
               className="w-full text-left px-3 py-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold flex items-center justify-between"
             >
-              <span>+ Create Task via Smart NLP: "{query}"</span>
+              <span>+ 用自然语言创建任务：“{query}”</span>
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/15 text-zinc-100">
                 Enter
               </span>
@@ -325,7 +314,7 @@ export const CommandPaletteModal: React.FC = () => {
           {matchingTasks.length > 0 && (
             <div>
               <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 font-mono-num">
-                Tasks ({matchingTasks.length})
+                任务（{matchingTasks.length}）
               </div>
               <div className="space-y-0.5">
                 {matchingTasks.map((t) => {
@@ -347,7 +336,7 @@ export const CommandPaletteModal: React.FC = () => {
                     >
                       <span className="truncate font-medium">{t.title}</span>
                       <span className="text-[10px] text-zinc-400 shrink-0 ml-2">
-                        {list?.name || 'Inbox'}
+                        {list?.name || '收集箱'}
                       </span>
                     </button>
                   );
@@ -360,7 +349,7 @@ export const CommandPaletteModal: React.FC = () => {
           {matchingHabits.length > 0 && (
             <div>
               <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 font-mono-num">
-                Habits ({matchingHabits.length})
+                习惯（{matchingHabits.length}）
               </div>
               <div className="space-y-0.5">
                 {matchingHabits.map((h) => (
@@ -377,7 +366,7 @@ export const CommandPaletteModal: React.FC = () => {
                       <span className="truncate">{h.name}</span>
                     </span>
                     <span className="text-[10px] text-zinc-400 shrink-0 ml-2 capitalize">
-                      {h.section}
+                       {HABIT_SECTION_LABELS[h.section] ?? h.section}
                     </span>
                   </button>
                 ))}
@@ -389,7 +378,7 @@ export const CommandPaletteModal: React.FC = () => {
           {matchingCountdowns.length > 0 && (
             <div>
               <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 font-mono-num">
-                Countdowns ({matchingCountdowns.length})
+                倒数日（{matchingCountdowns.length}）
               </div>
               <div className="space-y-0.5">
                 {matchingCountdowns.map((c) => (
@@ -406,7 +395,7 @@ export const CommandPaletteModal: React.FC = () => {
                       <span className="truncate">{c.title}</span>
                     </span>
                     <span className="text-[10px] font-mono-num text-zinc-400 shrink-0 ml-2">
-                      {c.targetDate}
+                      {format(parseISO(c.targetDate), 'M月d日')}
                     </span>
                   </button>
                 ))}
@@ -418,7 +407,7 @@ export const CommandPaletteModal: React.FC = () => {
           {filteredActions.length > 0 && (
             <div>
               <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                Quick Actions & Navigation
+                快捷操作与导航
               </div>
               <div className="space-y-0.5">
                 {filteredActions.map((act, i) => (

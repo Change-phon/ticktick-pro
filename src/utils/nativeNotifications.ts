@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
 import type { Task } from '../types';
+import { reminderLabelText } from './labels';
 
 export const CHANNEL_REMINDERS = 'ticktick-reminders';
 export const CHANNEL_TIMER = 'ticktick-timer';
@@ -89,8 +90,8 @@ export async function initNativeNotificationChannels(): Promise<void> {
   try {
     await LocalNotifications.createChannel({
       id: CHANNEL_REMINDERS,
-      name: 'Task Reminders',
-      description: 'Exact-time alerts for scheduled tasks and due dates',
+      name: '任务提醒',
+      description: '在预定时间和截止时间准时提醒',
       importance: 5,
       visibility: 1,
       vibration: true,
@@ -98,8 +99,8 @@ export async function initNativeNotificationChannels(): Promise<void> {
     });
     await LocalNotifications.createChannel({
       id: CHANNEL_TIMER,
-      name: 'Pomodoro Focus Timer',
-      description: 'Ongoing focus timer status and completion alarms',
+      name: '番茄钟专注计时',
+      description: '持续显示专注计时状态，并在结束时提醒',
       importance: 5,
       visibility: 1,
       vibration: true,
@@ -107,16 +108,16 @@ export async function initNativeNotificationChannels(): Promise<void> {
     });
     await LocalNotifications.createChannel({
       id: CHANNEL_STOPWATCH,
-      name: 'Stopwatch Focus Tracker',
-      description: 'Stopwatch session summaries',
+      name: '秒表专注计时',
+      description: '秒表计时汇总通知',
       importance: 3,
       visibility: 1,
       vibration: false,
     });
     await LocalNotifications.createChannel({
       id: CHANNEL_LIVE_CLOCK,
-      name: 'Live Running Timer & Stopwatch',
-      description: 'Silent live countdown and stopwatch display in the status bar',
+      name: '运行中的计时器与秒表',
+      description: '在状态栏静默显示实时倒计时与秒表',
       importance: 2,
       visibility: 1,
       vibration: false,
@@ -126,15 +127,15 @@ export async function initNativeNotificationChannels(): Promise<void> {
         {
           id: ACTION_TYPE_POMO,
           actions: [
-            { id: 'pause_pomo', title: 'Pause' },
-            { id: 'complete_pomo', title: 'Complete' },
+            { id: 'pause_pomo', title: '暂停' },
+            { id: 'complete_pomo', title: '完成' },
           ],
         },
         {
           id: ACTION_TYPE_STOPWATCH,
           actions: [
-            { id: 'pause_stopwatch', title: 'Pause' },
-            { id: 'complete_stopwatch', title: 'Save Log' },
+            { id: 'pause_stopwatch', title: '暂停' },
+            { id: 'complete_stopwatch', title: '保存记录' },
           ],
         },
       ],
@@ -163,7 +164,7 @@ export async function requestNativeNotificationPermission(): Promise<{
   message: string;
 }> {
   if (!isNativePlatform()) {
-    return { granted: false, status: 'default', message: 'Not running in native app.' };
+    return { granted: false, status: 'default', message: '当前不在 Android 原生应用中运行。' };
   }
   try {
     await initNativeNotificationChannels();
@@ -172,19 +173,19 @@ export async function requestNativeNotificationPermission(): Promise<{
       return {
         granted: true,
         status: 'granted',
-        message: 'Android notifications enabled for Tasks, Timer & Stopwatch.',
+        message: 'Android 通知已开启，可用于任务、计时器与秒表。',
       };
     }
     return {
       granted: false,
       status: 'denied',
-      message: 'Please allow notifications for TickTick Pro in Android App Settings.',
+      message: '请在 Android 系统设置中允许 Cayzify 发送通知。',
     };
   } catch (err) {
     return {
       granted: false,
       status: 'denied',
-      message: `Android notification permission error: ${String(err)}`,
+      message: `Android 通知权限出错：${String(err)}`,
     };
   }
 }
@@ -238,17 +239,17 @@ export async function scheduleNativePomodoroNotifications(params: {
     const finishTimeLabel = endDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const phaseLabel =
       params.phase === 'work'
-        ? 'Focus Session'
+        ? '专注中'
         : params.phase === 'short_break'
-          ? 'Short Break'
-          : 'Long Break';
+          ? '短休息'
+          : '长休息';
 
     const remainingSecs = Math.max(0, Math.ceil((params.targetTimestamp - Date.now()) / 1000));
     const notifications: LocalNotificationSchema[] = [
       {
         id: POMO_ONGOING_ID,
         title: `⏱️ ${formatClockTime(remainingSecs)} • ${phaseLabel}`,
-        body: `${params.taskTitle} • Ends at ${finishTimeLabel}`,
+        body: `${params.taskTitle} · ${finishTimeLabel} 结束`,
         channelId: CHANNEL_LIVE_CLOCK,
         actionTypeId: ACTION_TYPE_POMO,
         ongoing: true,
@@ -259,11 +260,11 @@ export async function scheduleNativePomodoroNotifications(params: {
     if (params.targetTimestamp > Date.now() + 500) {
       notifications.push({
         id: POMO_COMPLETE_ID,
-        title: params.phase === 'work' ? '🎉 Focus Session Complete!' : '⚡ Break Finished!',
+        title: params.phase === 'work' ? '🎉 专注完成！' : '⚡ 休息结束！',
         body:
           params.phase === 'work'
-            ? `Finished "${params.taskTitle}". Great work — time for a break!`
-            : `Your break is over. Ready to focus on "${params.taskTitle}"?`,
+            ? `已完成“${params.taskTitle}”，做得很好，休息一下吧！`
+            : `休息结束，准备继续专注“${params.taskTitle}”吧？`,
         channelId: CHANNEL_TIMER,
         schedule: { at: endDate, allowWhileIdle: true },
       });
@@ -305,8 +306,8 @@ export async function showNativeStopwatchNotification(params: {
       notifications: [
         {
           id: STOPWATCH_ONGOING_ID,
-          title: '⏱️ 00:00 • Stopwatch Running',
-          body: `${params.taskTitle} • Started at ${startedStr}`,
+          title: '⏱️ 00:00 · 秒表计时中',
+          body: `${params.taskTitle} · 开始于 ${startedStr}`,
           channelId: CHANNEL_LIVE_CLOCK,
           actionTypeId: ACTION_TYPE_STOPWATCH,
           ongoing: true,
@@ -329,10 +330,10 @@ export async function updateNativePomodoroLiveNotification(params: {
     await initNativeNotificationChannels();
     const phaseLabel =
       params.phase === 'work'
-        ? 'Focus Timer'
+        ? '专注计时'
         : params.phase === 'short_break'
-          ? 'Short Break'
-          : 'Long Break';
+          ? '短休息'
+          : '长休息';
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -362,7 +363,7 @@ export async function updateNativeStopwatchLiveNotification(params: {
       notifications: [
         {
           id: STOPWATCH_ONGOING_ID,
-          title: `⏱️ ${formatClockTime(params.elapsedSeconds)} • Stopwatch`,
+          title: `⏱️ ${formatClockTime(params.elapsedSeconds)} · 秒表`,
           body: params.taskTitle,
           channelId: CHANNEL_LIVE_CLOCK,
           actionTypeId: ACTION_TYPE_STOPWATCH,
@@ -409,8 +410,8 @@ export async function clearNativeStopwatchNotification(summary?: {
     if (summary && summary.durationMinutes > 0) {
       await sendNativeNotificationNow({
         id: STOPWATCH_COMPLETE_ID,
-        title: '✅ Stopwatch Session Logged',
-        body: `Logged ${summary.durationMinutes}m on "${summary.taskTitle}".`,
+        title: '✅ 秒表记录已保存',
+        body: `已在“${summary.taskTitle}”上记录 ${summary.durationMinutes} 分钟。`,
         channelId: CHANNEL_STOPWATCH,
       });
     }
@@ -467,8 +468,8 @@ export async function syncAllNativeTaskReminders(tasks: Task[]): Promise<void> {
           title: `⏰ ${task.title}`,
           body:
             label.toLowerCase() === 'on time'
-              ? `Task due now${task.startTime ? ` (${task.startTime})` : ''}`
-              : `Reminder (${label}) • Due ${task.dueDate}${task.startTime ? ` at ${task.startTime}` : ''}`,
+              ? `任务已到期${task.startTime ? `（${task.startTime}）` : ''}`
+              : `提醒（${reminderLabelText(label)}） · 截止 ${task.dueDate}${task.startTime ? ` ${task.startTime}` : ''}`,
         });
       }
     }

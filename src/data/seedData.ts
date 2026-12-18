@@ -24,8 +24,8 @@ const yesterdayStr = format(subDays(today, 1), 'yyyy-MM-dd');
 const twoDaysAgoStr = format(subDays(today, 2), 'yyyy-MM-dd');
 
 export const INITIAL_PREFERENCES: UserPreferences = {
-  fullName: 'Alex Rivera',
-  email: 'alex.rivera@workspace.dev',
+  fullName: 'CZF',
+  email: '',
   isPremium: true,
   theme: 'classic-blue',
   darkMode: false,
@@ -43,15 +43,15 @@ export const INITIAL_PREFERENCES: UserPreferences = {
 };
 
 export const INITIAL_FOLDERS: Folder[] = [
-  { id: 'folder-work', name: 'Product & Engineering', isCollapsed: false, sortOrder: 0 },
-  { id: 'folder-life', name: 'Personal & Growth', isCollapsed: false, sortOrder: 1 },
+  { id: 'folder-work', name: '产品与工程', isCollapsed: false, sortOrder: 0 },
+  { id: 'folder-life', name: '个人与成长', isCollapsed: false, sortOrder: 1 },
 ];
 
 export const INITIAL_LISTS: TaskList[] = [
   {
     id: 'list-work',
     folderId: 'folder-work',
-    name: 'Q4 Core Launch',
+    name: 'Q4 核心发布',
     color: '#2563eb',
     icon: 'briefcase',
     backgroundStyle: 'none',
@@ -67,7 +67,7 @@ export const INITIAL_LISTS: TaskList[] = [
   {
     id: 'list-sprint',
     folderId: 'folder-work',
-    name: 'Engineering Sprint',
+    name: '工程冲刺',
     color: '#0284c7',
     icon: 'code',
     backgroundStyle: 'grid',
@@ -82,7 +82,7 @@ export const INITIAL_LISTS: TaskList[] = [
   {
     id: 'list-personal',
     folderId: 'folder-life',
-    name: 'Life & Errands',
+    name: '生活与琐事',
     color: '#059669',
     icon: 'home',
     backgroundStyle: 'none',
@@ -94,7 +94,7 @@ export const INITIAL_LISTS: TaskList[] = [
   {
     id: 'list-learning',
     folderId: 'folder-life',
-    name: 'Reading & Notes',
+    name: '阅读与笔记',
     color: '#d97706',
     icon: 'book-open',
     backgroundStyle: 'dots',
@@ -106,12 +106,12 @@ export const INITIAL_LISTS: TaskList[] = [
 ];
 
 export const INITIAL_SECTIONS: TaskSection[] = [
-  { id: 'sec-backlog', listId: 'list-sprint', name: 'Backlog', sortOrder: 0 },
-  { id: 'sec-inprogress', listId: 'list-sprint', name: 'In Progress', sortOrder: 1 },
-  { id: 'sec-review', listId: 'list-sprint', name: 'Code Review', sortOrder: 2 },
-  { id: 'sec-shipped', listId: 'list-sprint', name: 'Ready to Ship', sortOrder: 3 },
-  { id: 'sec-work-1', listId: 'list-work', name: 'Architecture & API', sortOrder: 0 },
-  { id: 'sec-work-2', listId: 'list-work', name: 'Design & QA', sortOrder: 1 },
+  { id: 'sec-backlog', listId: 'list-sprint', name: '待处理', sortOrder: 0 },
+  { id: 'sec-inprogress', listId: 'list-sprint', name: '进行中', sortOrder: 1 },
+  { id: 'sec-review', listId: 'list-sprint', name: '代码评审', sortOrder: 2 },
+  { id: 'sec-shipped', listId: 'list-sprint', name: '待发布', sortOrder: 3 },
+  { id: 'sec-work-1', listId: 'list-work', name: '架构与 API', sortOrder: 0 },
+  { id: 'sec-work-2', listId: 'list-work', name: '设计与测试', sortOrder: 1 },
 ];
 
 export const INITIAL_TAGS: TagItem[] = [
@@ -126,7 +126,7 @@ export const INITIAL_TAGS: TagItem[] = [
 export const INITIAL_FILTERS: CustomFilter[] = [
   {
     id: 'filter-high-focus',
-    name: 'High Priority Deep Work',
+    name: '高优先级深度工作',
     color: '#e11d48',
     criteria: {
       priorities: [5, 3],
@@ -138,7 +138,7 @@ export const INITIAL_FILTERS: CustomFilter[] = [
   },
   {
     id: 'filter-Quick-Wins',
-    name: 'Today Engineering',
+    name: '今日工程任务',
     color: '#2563eb',
     criteria: {
       priorities: [5, 3, 1, 0],
@@ -153,8 +153,8 @@ export const INITIAL_FILTERS: CustomFilter[] = [
 export const INITIAL_TASKS: Task[] = [
   {
     id: 'task-1',
-    title: 'Finalize Supabase RLS Policies & Realtime Sync Architecture',
-    content: `### Objectives\n- Verify row-level security on \`tasks\`, \`habits\`, and \`pomodoro_sessions\`\n- Test optimistic UI updates with fallback to local persistence\n- Benchmark query latency under 50ms`,
+    title: '完成 Supabase RLS 策略与实时同步架构',
+    content: `### 目标\n- 验证 \`tasks\`、\`habits\` 与 \`pomodoro_sessions\` 的行级安全策略\n- 测试乐观 UI 更新以及回退到本地持久化\n- 压测查询延迟低于 50ms`,
     isNote: false,
     listId: 'list-work',
     sectionId: 'sec-work-1',
@@ -171,15 +171,15 @@ export const INITIAL_TASKS: Task[] = [
     reminders: ['On time', '15m before'],
     constantReminder: true,
     emailReminder: true,
-    locationReminder: 'Office HQ - 4th Floor',
+    locationReminder: '总部办公室 · 4 楼',
     assignee: 'Alex Rivera',
     estimatedPomos: 4,
     completedPomos: 2,
     focusSeconds: 3000,
     subtasks: [
-      { id: 'sub-101', title: 'Write PostgreSQL migration script with UUID v4 triggers', completed: true, priority: 5 },
-      { id: 'sub-102', title: 'Test multi-device conflict resolution', completed: true, priority: 3 },
-      { id: 'sub-103', title: 'Audit anon key vs service role boundaries', completed: false, priority: 5, reminderAt: '10:30' },
+      { id: 'sub-101', title: '编写带 UUID v4 触发器的 PostgreSQL 迁移脚本', completed: true, priority: 5 },
+      { id: 'sub-102', title: '测试多设备冲突处理', completed: true, priority: 3 },
+      { id: 'sub-103', title: '审查匿名密钥与服务角色密钥的权限边界', completed: false, priority: 5, reminderAt: '10:30' },
     ],
     attachments: [
       {
@@ -196,14 +196,14 @@ export const INITIAL_TASKS: Task[] = [
         id: 'com-1',
         author: 'Maya Chen',
         avatarColor: '#059669',
-        text: 'I verified the policies on the staging database. Ready for final sign-off.',
+        text: '我已验证暂存数据库中的策略，可以最终确认了。',
         createdAt: `${todayStr} 09:12`,
       },
     ],
     activities: [
-      { id: 'act-1', actor: 'Alex Rivera', action: 'Created task in Q4 Core Launch', timestamp: `${yesterdayStr} 18:20` },
-      { id: 'act-2', actor: 'Alex Rivera', action: 'Logged 2 Pomodoros (50m focus)', timestamp: `${todayStr} 09:05` },
-      { id: 'act-3', actor: 'Maya Chen', action: 'Completed subtask "Test multi-device conflict resolution"', timestamp: `${todayStr} 09:10` },
+      { id: 'act-1', actor: 'Alex Rivera', action: '在 Q4 核心发布中创建任务', timestamp: `${yesterdayStr} 18:20` },
+      { id: 'act-2', actor: 'Alex Rivera', action: '记录了 2 个番茄钟（专注 50 分钟）', timestamp: `${todayStr} 09:05` },
+      { id: 'act-3', actor: 'Maya Chen', action: '完成了子任务“测试多设备冲突处理”', timestamp: `${todayStr} 09:10` },
     ],
     eisenhowerQuadrant: 'q1',
     isPinned: true,
@@ -213,8 +213,8 @@ export const INITIAL_TASKS: Task[] = [
   },
   {
     id: 'task-2',
-    title: 'Design Review: Calendar Time-Blocking & Timeline Drag Gestures',
-    content: `Review multi-view transitions between **Month**, **Week**, **Day**, **Agenda**, and **Timeline Gantt** modes.\n\n- Ensure keyboard accessibility (\`Tab\`, \`Enter\`, \`Space\`)\n- Validate duration bars across multi-day spans`,
+    title: '设计评审：日历时间块与时间线拖拽手势',
+    content: `评审 **月视图**、**周视图**、**日视图**、**日程** 与 **时间线甘特图** 之间的多视图切换。\n\n- 确保键盘可访问性（\`Tab\`、\`Enter\`、\`Space\`）\n- 验证跨多天任务的时长条`,
     isNote: false,
     listId: 'list-work',
     sectionId: 'sec-work-2',
@@ -235,13 +235,13 @@ export const INITIAL_TASKS: Task[] = [
     completedPomos: 0,
     focusSeconds: 0,
     subtasks: [
-      { id: 'sub-201', title: 'Inspect contrast ratios in Dark Obsidian theme', completed: true },
-      { id: 'sub-202', title: 'Finalize unscheduled task drawer scheduling flow', completed: false },
+      { id: 'sub-201', title: '检查深色曜石主题中的对比度', completed: true },
+      { id: 'sub-202', title: '敲定未排期任务抽屉的排期流程', completed: false },
     ],
     attachments: [],
     comments: [],
     activities: [
-      { id: 'act-201', actor: 'Alex Rivera', action: 'Scheduled for 14:00 - 15:00', timestamp: `${todayStr} 08:30` },
+      { id: 'act-201', actor: 'Alex Rivera', action: '已安排在 14:00–15:00', timestamp: `${todayStr} 08:30` },
     ],
     eisenhowerQuadrant: 'q1',
     isPinned: true,
@@ -251,8 +251,8 @@ export const INITIAL_TASKS: Task[] = [
   },
   {
     id: 'task-3',
-    title: 'Implement Web Audio API White Noise Mixer for Pomodoro Timer',
-    content: 'Synthesize Summer Rain, Pine Forest Wind, Flow Pink Noise, and 10Hz Alpha Binaural waves.',
+    title: '为番茄钟实现 Web Audio API 白噪音混音器',
+    content: '合成夏日雨声、松林风声、粉红心流噪音与 10Hz 阿尔法双耳波。',
     isNote: false,
     listId: 'list-sprint',
     sectionId: 'sec-inprogress',
@@ -273,8 +273,8 @@ export const INITIAL_TASKS: Task[] = [
     completedPomos: 1,
     focusSeconds: 1500,
     subtasks: [
-      { id: 'sub-301', title: 'Add Paul Kellet pink noise filter', completed: true },
-      { id: 'sub-302', title: 'Add master volume slider & live preview', completed: false },
+      { id: 'sub-301', title: '添加 Paul Kellet 粉红噪音滤波器', completed: true },
+      { id: 'sub-302', title: '添加主音量滑块与实时预览', completed: false },
     ],
     attachments: [],
     comments: [],
@@ -287,8 +287,8 @@ export const INITIAL_TASKS: Task[] = [
   },
   {
     id: 'task-4',
-    title: 'Prepare Weekly Engineering Metrics & OKR Slide Deck',
-    content: 'Compile velocity charts, bug burndown, and customer NPS highlights for leadership sync.',
+    title: '准备每周工程指标与 OKR 演示文稿',
+    content: '整理速度图表、缺陷燃尽与客户 NPS 亮点，用于管理层同步会。',
     isNote: false,
     listId: 'list-sprint',
     sectionId: 'sec-backlog',
@@ -319,8 +319,8 @@ export const INITIAL_TASKS: Task[] = [
   },
   {
     id: 'task-5',
-    title: 'Reply to Vendor Security Questionnaire & Invoice Approval',
-    content: 'Forward signed SOC2 addendum to finance department.',
+    title: '回复供应商安全问卷并审批发票',
+    content: '将已签署的 SOC2 补充协议转发给财务部。',
     isNote: false,
     listId: 'inbox',
     status: 'todo',
@@ -350,8 +350,8 @@ export const INITIAL_TASKS: Task[] = [
   },
   {
     id: 'task-6',
-    title: 'Evening 5K Run + Mobility Stretching Routine',
-    content: 'Zone 2 pace around the lake trail.',
+    title: '傍晚 5 公里慢跑与拉伸放松',
+    content: '沿湖步道保持 2 区配速。',
     isNote: false,
     listId: 'list-personal',
     status: 'todo',
@@ -382,8 +382,8 @@ export const INITIAL_TASKS: Task[] = [
   },
   {
     id: 'task-7',
-    title: 'Organize Desktop Downloads & Archive Old Receipts',
-    content: 'Clean up local folders and backup tax PDFs.',
+    title: '整理下载文件夹并归档旧收据',
+    content: '清理本地文件夹，备份税务 PDF。',
     isNote: false,
     listId: 'list-personal',
     status: 'todo',
@@ -411,8 +411,8 @@ export const INITIAL_TASKS: Task[] = [
   },
   {
     id: 'task-8',
-    title: 'End-to-End Release Testing & Production Deployment',
-    content: 'Run smoke tests across desktop and mobile viewports before tagging v2.4.0.',
+    title: '端到端发布测试与生产环境部署',
+    content: '打上 v2.4.0 标签前，在桌面端与移动端视口执行冒烟测试。',
     isNote: false,
     listId: 'list-sprint',
     sectionId: 'sec-review',
@@ -442,8 +442,8 @@ export const INITIAL_TASKS: Task[] = [
   },
   {
     id: 'task-9',
-    title: 'Book Notes: Designing Data-Intensive Applications (Ch. 5 Replication)',
-    content: `### Key Takeaways on Replication\n1. **Single-Leader vs Multi-Leader**: Local-first apps benefit from CRDTs or optimistic state queues backed by Postgres.\n2. **Read-after-write consistency**: Essential when a user checks off a habit or task and immediately refreshes.`,
+    title: '读书笔记：《数据密集型应用系统设计》（第 5 章：复制）',
+    content: `### 复制机制要点\n1. **单主与多主**：本地优先应用可受益于 CRDT，或由 Postgres 支撑的乐观状态队列。\n2. **写后读一致性**：当用户勾选习惯或任务并立即刷新时，这一点至关重要。`,
     isNote: true,
     listId: 'list-learning',
     status: 'todo',
@@ -467,8 +467,8 @@ export const INITIAL_TASKS: Task[] = [
   },
   {
     id: 'task-10',
-    title: 'Set up Natural Language Parser (NLP) for Smart Date & Tag Recognition',
-    content: 'Completed unit tests for #tag, ~list, !priority, and time range extraction.',
+    title: '设置自然语言解析器（NLP），智能识别日期与标签',
+    content: '已完成 #标签、~清单、!优先级与时间范围提取的单元测试。',
     isNote: false,
     listId: 'list-sprint',
     sectionId: 'sec-shipped',
@@ -505,7 +505,7 @@ function buildRecentLogs(daysChecked: number[], targetValue: number) {
       value: targetValue,
       completed: true,
       mood: offset % 2 === 0 ? 'great' : 'good',
-      note: offset === 0 ? 'Felt super energized!' : undefined,
+      note: offset === 0 ? '感觉精力充沛！' : undefined,
       timestamp: `${key}T08:30:00.000Z`,
     };
   });
@@ -515,8 +515,8 @@ function buildRecentLogs(daysChecked: number[], targetValue: number) {
 export const INITIAL_HABITS: Habit[] = [
   {
     id: 'habit-1',
-    name: 'Hydrate 2,000ml Water',
-    quote: 'Clear mind starts with hydration.',
+    name: '喝够 2000 毫升水',
+    quote: '清醒的大脑，从补水开始。',
     icon: 'droplets',
     color: '#0284c7',
     section: 'anytime',
@@ -536,8 +536,8 @@ export const INITIAL_HABITS: Habit[] = [
   },
   {
     id: 'habit-2',
-    name: 'Deep Work (No Phone 90m)',
-    quote: 'Focus is the new IQ.',
+    name: '深度工作（90 分钟不碰手机）',
+    quote: '专注力是新的智商。',
     icon: 'brain',
     color: '#2563eb',
     section: 'morning',
@@ -554,8 +554,8 @@ export const INITIAL_HABITS: Habit[] = [
   },
   {
     id: 'habit-3',
-    name: 'Read 30 Pages Non-Fiction',
-    quote: 'Compound knowledge every single day.',
+    name: '每天读 30 页非虚构书籍',
+    quote: '每天积累一点知识，享受复利。',
     icon: 'book-open',
     color: '#d97706',
     section: 'evening',
@@ -572,8 +572,8 @@ export const INITIAL_HABITS: Habit[] = [
   },
   {
     id: 'habit-4',
-    name: '15m Mindfulness Meditation',
-    quote: 'Observe thoughts without judgment.',
+    name: '15 分钟正念冥想',
+    quote: '不带评判地观察念头。',
     icon: 'sparkles',
     color: '#059669',
     section: 'morning',
@@ -590,8 +590,8 @@ export const INITIAL_HABITS: Habit[] = [
   },
   {
     id: 'habit-5',
-    name: 'Zero Sugar / Clean Nutrition',
-    quote: 'Fuel the body for sustained energy.',
+    name: '无糖 / 健康饮食',
+    quote: '为身体补充持续的能量。',
     icon: 'leaf',
     color: '#e11d48',
     section: 'afternoon',
@@ -611,67 +611,67 @@ export const INITIAL_POMODORO_SESSIONS: PomodoroSession[] = [
   {
     id: 'pomo-1',
     taskId: 'task-1',
-    taskTitle: 'Finalize Supabase RLS Policies & Realtime Sync Architecture',
+    taskTitle: '完成 Supabase RLS 策略与实时同步架构',
     mode: 'pomo',
     startTime: `${todayStr}T08:00:00.000Z`,
     endTime: `${todayStr}T08:25:00.000Z`,
     durationMinutes: 25,
-    note: 'Completed SQL schema tables and RLS policies',
+    note: '完成了 SQL 架构表与 RLS 策略',
     whiteNoiseUsed: 'rain',
   },
   {
     id: 'pomo-2',
     taskId: 'task-1',
-    taskTitle: 'Finalize Supabase RLS Policies & Realtime Sync Architecture',
+    taskTitle: '完成 Supabase RLS 策略与实时同步架构',
     mode: 'pomo',
     startTime: `${todayStr}T08:30:00.000Z`,
     endTime: `${todayStr}T08:55:00.000Z`,
     durationMinutes: 25,
-    note: 'Verified real-time subscription hooks',
+    note: '验证了实时订阅钩子',
     whiteNoiseUsed: 'rain',
   },
   {
     id: 'pomo-3',
     taskId: 'task-3',
-    taskTitle: 'Implement Web Audio API White Noise Mixer for Pomodoro Timer',
+    taskTitle: '为番茄钟实现 Web Audio API 白噪音混音器',
     mode: 'pomo',
     startTime: `${todayStr}T09:15:00.000Z`,
     endTime: `${todayStr}T09:40:00.000Z`,
     durationMinutes: 25,
-    note: 'Built pink and brown noise audio buffer generators',
+    note: '构建了粉红与布朗噪音音频缓冲生成器',
     whiteNoiseUsed: 'deep-pink',
   },
   {
     id: 'pomo-4',
     taskId: 'task-9',
-    taskTitle: 'Book Notes: Designing Data-Intensive Applications',
+    taskTitle: '读书笔记：《数据密集型应用系统设计》',
     mode: 'stopwatch',
     startTime: `${yesterdayStr}T14:00:00.000Z`,
     endTime: `${yesterdayStr}T14:50:00.000Z`,
     durationMinutes: 50,
-    note: 'Deep reading session on leaderless replication',
+    note: '围绕无主复制进行深度阅读',
     whiteNoiseUsed: 'cafe-brown',
   },
   {
     id: 'pomo-5',
     taskId: 'task-10',
-    taskTitle: 'Set up Natural Language Parser (NLP) for Smart Date & Tag Recognition',
+    taskTitle: '设置自然语言解析器（NLP），智能识别日期与标签',
     mode: 'pomo',
     startTime: `${yesterdayStr}T10:00:00.000Z`,
     endTime: `${yesterdayStr}T10:50:00.000Z`,
     durationMinutes: 50,
-    note: 'Regex tokenization and date-fns integration',
+    note: '正则分词与 date-fns 集成',
     whiteNoiseUsed: 'forest-wind',
   },
   {
     id: 'pomo-6',
     taskId: 'task-1',
-    taskTitle: 'System Architecture Planning',
+    taskTitle: '系统架构规划',
     mode: 'pomo',
     startTime: `${twoDaysAgoStr}T11:00:00.000Z`,
     endTime: `${twoDaysAgoStr}T12:15:00.000Z`,
     durationMinutes: 75,
-    note: 'Initial spec and database modeling',
+    note: '初始规格说明与数据库建模',
     whiteNoiseUsed: 'binaural-alpha',
   },
 ];
@@ -679,7 +679,7 @@ export const INITIAL_POMODORO_SESSIONS: PomodoroSession[] = [
 export const INITIAL_COUNTDOWNS: CountdownItem[] = [
   {
     id: 'cd-1',
-    title: 'TickTick Pro v3.0 Global Product Launch',
+    title: 'Cayzify v0.1 发布',
     targetDate: format(addDays(today, 14), 'yyyy-MM-dd'),
     category: 'work',
     color: '#2563eb',
@@ -689,7 +689,7 @@ export const INITIAL_COUNTDOWNS: CountdownItem[] = [
   },
   {
     id: 'cd-2',
-    title: 'AWS Solutions Architect Pro Renewal Exam',
+    title: 'AWS 解决方案架构师专业级续证考试',
     targetDate: format(addDays(today, 32), 'yyyy-MM-dd'),
     category: 'exam',
     color: '#0284c7',
@@ -699,7 +699,7 @@ export const INITIAL_COUNTDOWNS: CountdownItem[] = [
   },
   {
     id: 'cd-3',
-    title: 'Maya Birthday Celebration',
+    title: 'Maya 生日庆祝',
     targetDate: format(addDays(today, 9), 'yyyy-MM-dd'),
     category: 'birthday',
     color: '#e11d48',
@@ -709,7 +709,7 @@ export const INITIAL_COUNTDOWNS: CountdownItem[] = [
   },
   {
     id: 'cd-4',
-    title: 'Started 100 Days of Deep Focus Challenge',
+    title: '开启 100 天深度专注挑战',
     targetDate: format(subDays(today, 42), 'yyyy-MM-dd'),
     category: 'milestone',
     color: '#059669',
@@ -722,50 +722,50 @@ export const INITIAL_COUNTDOWNS: CountdownItem[] = [
 export const INITIAL_TEMPLATES: TaskTemplate[] = [
   {
     id: 'tpl-1',
-    name: 'Weekly GTD Review & Reset',
-    category: 'Productivity',
-    title: 'Weekly GTD Review & Planning Session',
-    content: 'Reflect on wins, clear Inbox to zero, review upcoming calendar commitments, and pick top 3 priorities for next week.',
+    name: '每周 GTD 回顾与重置',
+    category: '效率',
+    title: '每周 GTD 回顾与规划',
+    content: '回顾本周成果，清空收集箱，检查未来日历安排，并选出下周最重要的 3 项优先事项。',
     priority: 5,
     tags: ['deep-work'],
     durationMinutes: 45,
     subtasks: [
-      { title: 'Process all Inbox tasks and loose notes' },
-      { title: 'Review past 7 days completed tasks & Pomodoro stats' },
-      { title: 'Audit next 14 days on Calendar for time-blocking' },
-      { title: 'Select 3 Must-Win battles for Monday' },
+      { title: '处理收集箱中的所有任务与零散笔记' },
+      { title: '回顾过去 7 天完成的任务与番茄钟数据' },
+      { title: '查看未来 14 天的日历，规划时间块' },
+      { title: '为周一选出 3 项必须打赢的任务' },
     ],
   },
   {
     id: 'tpl-2',
-    name: 'Full-Stack Feature Release Checklist',
-    category: 'Engineering',
-    title: 'Ship Feature: [Feature Name]',
-    content: 'Standard production readiness checklist before merging to main.',
+    name: '全栈功能发布清单',
+    category: '工程',
+    title: '发布功能：[功能名称]',
+    content: '合并到主分支前的标准生产就绪检查清单。',
     priority: 5,
     tags: ['frontend', 'supabase'],
     durationMinutes: 90,
     subtasks: [
-      { title: 'Run TypeScript strict typecheck & unit tests' },
-      { title: 'Verify Supabase RLS policies & migration rollback' },
-      { title: 'Check WCAG 2.1 AA keyboard navigation & contrast' },
-      { title: 'Update changelog and notify team in Slack' },
+      { title: '运行 TypeScript 严格类型检查与单元测试' },
+      { title: '验证 Supabase RLS 策略与迁移回滚' },
+      { title: '检查 WCAG 2.1 AA 键盘导航与对比度' },
+      { title: '更新更新日志，并在 Slack 通知团队' },
     ],
   },
   {
     id: 'tpl-3',
-    name: 'Business Trip Packing List',
-    category: 'Personal',
-    title: 'Pack for Upcoming Trip',
-    content: 'Essential travel gear, documents, and electronics.',
+    name: '出差行李清单',
+    category: '个人',
+    title: '为即将到来的旅行打包',
+    content: '必备旅行用品、证件与电子产品。',
     priority: 3,
     tags: ['health'],
     durationMinutes: 30,
     subtasks: [
-      { title: 'Passport / ID, boarding pass & hotel confirmation' },
-      { title: 'Laptop, USB-C charger, universal power adapter' },
-      { title: 'Noise-canceling headphones for flight focus' },
-      { title: 'Running shoes & workout clothes' },
+      { title: '护照 / 身份证、登机牌与酒店确认单' },
+      { title: '笔记本电脑、USB-C 充电器和万能转换插头' },
+      { title: '降噪耳机，便于在航班上专注' },
+      { title: '跑鞋与运动服' },
     ],
   },
 ];
@@ -773,7 +773,7 @@ export const INITIAL_TEMPLATES: TaskTemplate[] = [
 export const INITIAL_CALENDAR_SUBSCRIPTIONS: CalendarSubscription[] = [
   {
     id: 'calsub-1',
-    name: 'Google Calendar (Work)',
+    name: 'Google 日历（工作）',
     url: 'webcal://calendar.google.com/calendar/ical/alex.rivera%40workspace.dev/public/basic.ics',
     color: '#2563eb',
     provider: 'google',
@@ -781,7 +781,7 @@ export const INITIAL_CALENDAR_SUBSCRIPTIONS: CalendarSubscription[] = [
     events: [
       {
         id: 'ext-1',
-        title: 'Engineering All-Hands Sync',
+        title: '工程全员同步会',
         date: todayStr,
         startTime: '13:00',
         endTime: '13:45',
@@ -789,17 +789,17 @@ export const INITIAL_CALENDAR_SUBSCRIPTIONS: CalendarSubscription[] = [
       },
       {
         id: 'ext-2',
-        title: '1:1 Product Strategy w/ VP Engineering',
+        title: '与工程副总裁的一对一产品策略',
         date: tomorrowStr,
         startTime: '10:30',
         endTime: '11:15',
-        location: 'Zoom Room B',
+        location: 'Zoom B 会议室',
       },
     ],
   },
   {
     id: 'calsub-2',
-    name: 'Apple iCloud Family Calendar',
+    name: 'Apple iCloud 家庭日历',
     url: 'webcal://p42-caldav.icloud.com/published/2/family-events.ics',
     color: '#0284c7',
     provider: 'apple',
@@ -807,11 +807,11 @@ export const INITIAL_CALENDAR_SUBSCRIPTIONS: CalendarSubscription[] = [
     events: [
       {
         id: 'ext-3',
-        title: 'Dentist Checkup',
+        title: '牙科检查',
         date: in2DaysStr,
         startTime: '15:00',
         endTime: '16:00',
-        location: 'Downtown Dental Studio',
+        location: '市中心牙科诊所',
       },
     ],
   },
