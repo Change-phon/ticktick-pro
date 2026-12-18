@@ -1,5 +1,8 @@
 # ⚡ TickTick Pro (React 19 + TypeScript + Tailwind CSS v4 + Supabase)
 
+> **支持 Cayzify（HNU Toolkit 海大工具箱）的独立开发**  
+> 如果这个小工具对你有帮助，欢迎在 [爱发电](https://ifdian.net/a/changephon) 支持我继续打磨它。
+
 <p align="center">
   <a href="https://vijayamukesh13j.github.io/ticktick-pro/">
     <img src="https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-blue?style=for-the-badge&logo=github&logoColor=white" alt="Live Demo" />
